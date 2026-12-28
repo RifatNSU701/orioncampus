@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { NavbarAuth } from "@/components/NavbarAuth";
 
 const navItems = [
   { href: "/course", label: "Course" },
@@ -51,19 +52,8 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <Link
-            href="/auth/login"
-            className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
-          >
-            Sign In
-          </Link>
-          <Link
-            href="/auth/signup"
-            className="rounded-md bg-[#1B3B8C] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
-          >
-            Get Started
-          </Link>
+        <div className="hidden md:flex">
+          <NavbarAuth variant="desktop" />
         </div>
 
         <button
@@ -107,22 +97,10 @@ export function Navbar() {
               );
             })}
 
-            <div className="mt-3 flex flex-col gap-2 border-t border-[#E2E8F0] pt-3">
-              <Link
-                href="/auth/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2.5 text-center text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
-              >
-                Sign In
-              </Link>
-              <Link
-                href="/auth/signup"
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-md bg-[#1B3B8C] px-4 py-2.5 text-center text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
-              >
-                Get Started
-              </Link>
-            </div>
+            <NavbarAuth
+              variant="mobile"
+              onNavigate={() => setMobileMenuOpen(false)}
+            />
           </nav>
         </div>
       )}
