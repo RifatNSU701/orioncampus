@@ -110,7 +110,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
             </div>
           )}
 
-          {/* Related Practice Lab Callout */}
+          {/* Practice This Module Callout */}
           {currentLesson.labs.length > 0 && (
             <div className="mt-6 rounded-xl border border-[#DBEAFE] bg-[#EFF4FC] p-5 sm:p-6">
               <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -120,7 +120,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
                   </span>
                   <div>
                     <p className="text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
-                      Related Practice Lab
+                      Practice This Module
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-[#0F172A]">
                       {currentLesson.labs[0].title}
@@ -128,10 +128,10 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
                   </div>
                 </div>
                 <Link
-                  href="/labs"
+                  href={`/labs/${currentLesson.labs[0].slug}`}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
                 >
-                  <span>Open Practice Labs</span>
+                  <span>Launch Lab</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
