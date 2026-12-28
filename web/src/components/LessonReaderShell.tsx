@@ -1,0 +1,155 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Clock, FlaskConical } from "lucide-react";
+import type { LessonDetailData } from "@/lib/course-data";
+import { LessonSidebar } from "@/components/LessonSidebar";
+import { LessonMarkdown } from "@/components/LessonMarkdown";
+import { LessonCompletionBar } from "@/components/LessonCompletionBar";
+
+interface LessonReaderShellProps {
+  data: LessonDetailData;
+}
+
+export function LessonReaderShell({ data }: LessonReaderShellProps) {
+  const [completedIds, setCompletedIds] = useState<string[]>(
+    data.completedLessonIds
+  );
+
+  function handleToggleComplete(lessonId: string, completed: boolean) {
+    setCompletedIds((prev) => {
+      if (completed) {
+        return prev.includes(lessonId) ? prev : [...prev, lessonId];
+      }
+      return prev.filter((id) => id !== lessonId);
+    });
+  }
+
+  const { currentLesson } = data;
+  const isCurrentCompleted = completedIds.includes(currentLesson.id);
+
+  return (
+    <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="lg:flex lg:items-start lg:gap-10">
+        <LessonSidebar
+          phases={data.phases}
+          currentSlug={currentLesson.slug}
+          completedLessonIds={completedIds}
+          totalLessons={data.totalLessons}
+        />
+
+        <article className="min-w-0 flex-1">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="Lesson breadcrumb"
+            className="flex flex-wrap items-center gap-1.5 text-xs text-[#64748B]"
+          >
+            <Link
+              href="/course"
+              className="font-medium text-[#1B3B8C] hover:text-[#152E6E]"
+            >
+              Networking Course
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span>{currentLesson.phaseTitle}</span>
+            <span aria-hidden="true">/</span>
+            <span className="font-mono text-[#334155]">
+              Module {currentLesson.moduleNumber}
+            </span>
+          </nav>
+
+          {/* Header */}
+          <header className="mt-4 border-b border-[#E2E8F0] pb-6">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-xs font-medium text-[#1B3B8C]">
+                Module {String(currentLesson.moduleNumber).padStart(2, "0")}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-[#475569] tabular-nums">
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                About {currentLesson.estimatedMinutes} min
+              </span>
+              {isCurrentCompleted && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-medium text-[#15803D]">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Completed
+                </span>
+              )}
+            </div>
+
+            <h1 className="mt-4 font-serif text-3xl leading-[1.18] font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+              {currentLesson.title}
+            </h1>
+          </header>
+
+          {/* Main Reading Surface */}
+          <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-9">
+            <LessonMarkdown content={currentLesson.contentMarkdown} />
+          </div>
+
+          {/* Key Takeaways Card */}
+          {currentLesson.keyTakeaways.length > 0 && (
+            <div className="mt-6 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6 sm:p-7">
+              <h2 className="font-serif text-xl font-semibold text-[#0F172A]">
+                Key Takeaways
+              </h2>
+              <ul className="mt-4 space-y-2.5">
+                {currentLesson.keyTakeaways.map((point) => (
+                  <li
+                    key={point}
+                    className="flex items-start gap-2.5 text-sm leading-relaxed text-[#1E293B]"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]"
+                      aria-hidden="true"
+                    />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Related Practice Lab Callout */}
+          {currentLesson.labs.length > 0 && (
+            <div className="mt-6 rounded-xl border border-[#DBEAFE] bg-[#EFF4FC] p-5 sm:p-6">
+              <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#BFDBFE] bg-[#FFFFFF] text-[#1B3B8C]">
+                    <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
+                      Related Practice Lab
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold text-[#0F172A]">
+                      {currentLesson.labs[0].title}
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/labs"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
+                >
+                  <span>Open Practice Labs</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Completion & Navigation Bar */}
+          <LessonCompletionBar
+            lessonId={currentLesson.id}
+            lessonSlug={currentLesson.slug}
+            isSignedIn={data.isSignedIn}
+            isCompleted={isCurrentCompleted}
+            previousLesson={data.previousLesson}
+            nextLesson={data.nextLesson}
+            onToggleComplete={handleToggleComplete}
+          />
+        </article>
+      </div>
+    </section>
+  );
+}
