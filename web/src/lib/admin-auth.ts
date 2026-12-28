@@ -12,13 +12,13 @@ export interface AdminProfile {
 
 export type RequireAdminResult =
   | { ok: true; admin: AdminProfile }
-  | { ok: false; status: 401 | 403; error: string };
+  | { ok: false; status: 401 | 403 | 500; error: string };
 
 export async function requireAdmin(): Promise<RequireAdminResult> {
   if (!isSupabaseConfigured() || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return {
       ok: false,
-      status: 401,
+      status: 500,
       error:
         "Supabase environment variables are not configured yet on this server.",
     };
@@ -46,16 +46,15 @@ export async function requireAdmin(): Promise<RequireAdminResult> {
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profileError || !profile) {
+    if (profileError) {
       return {
         ok: false,
-        status: 403,
-        error:
-          "Access denied: This portal is restricted to the OrionCampus administrator.",
+        status: 500,
+        error: "Could not verify administrator permissions right now.",
       };
     }
 
-    if (profile.role !== "admin" || profile.status !== "active") {
+    if (!profile || profile.role !== "admin" || profile.status !== "active") {
       return {
         ok: false,
         status: 403,
@@ -74,11 +73,15 @@ export async function requireAdmin(): Promise<RequireAdminResult> {
         status: "active",
       },
     };
-  } catch {
+  } catch (err) {
+    const message =
+      err instanceof Error
+        ? err.message
+        : "Could not verify administrator access right now.";
     return {
       ok: false,
-      status: 401,
-      error: "Could not verify administrator access right now.",
+      status: 500,
+      error: message,
     };
   }
 }

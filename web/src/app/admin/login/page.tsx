@@ -1,22 +1,44 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, Shield } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
-import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
-const ACCESS_DENIED_MESSAGE =
-  "Access denied: This portal is restricted to the OrionCampus administrator.";
+interface AdminMeResponse {
+  isAdmin?: boolean;
+  email?: string;
+  error?: string;
+}
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function checkExistingAdminSession() {
+      try {
+        const res = await fetch("/api/admin/me", { cache: "no-store" });
+        const data = (await res.json()) as AdminMeResponse;
+        if (active && res.ok && data.isAdmin === true) {
+          window.location.href = "/admin";
+        }
+      } catch {
+        // Ignore session check failure on initial load; user can sign in below.
+      }
+    }
+
+    void checkExistingAdminSession();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,44 +64,30 @@ export default function AdminLoginPage() {
 
     try {
       const supabase = createClient();
-      const { data, error: signInError } =
-        await supabase.auth.signInWithPassword({
-          email: trimmedEmail,
-          password,
-        });
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
 
-      if (signInError || !data.user) {
-        setError("Incorrect email or password. Please try again.");
-        setLoading(false);
+      if (signInError) {
+        setError(signInError.message);
         return;
       }
 
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role, status")
-        .eq("id", data.user.id)
-        .maybeSingle();
+      const res = await fetch("/api/admin/me", { cache: "no-store" });
+      const data = (await res.json()) as AdminMeResponse;
 
-      if (
-        profileError ||
-        !profile ||
-        profile.role !== "admin" ||
-        profile.status !== "active"
-      ) {
-        setError(ACCESS_DENIED_MESSAGE);
-        setLoading(false);
+      if (res.ok && data.isAdmin === true) {
+        window.location.href = "/admin";
         return;
       }
 
-      await supabase
-        .from("profiles")
-        .update({ last_active_at: new Date().toISOString() })
-        .eq("id", data.user.id);
-
-      router.push("/admin");
-      router.refresh();
+      setError(
+        data.error || "Access denied: Administrator privileges required."
+      );
     } catch {
       setError("Something went wrong while signing in. Please try again.");
+    } finally {
       setLoading(false);
     }
   }
@@ -104,8 +112,7 @@ export default function AdminLoginPage() {
             Admin Sign In
           </h1>
           <p className="mt-2 text-sm text-[#475569]">
-            Sign in with your OrionCampus administrator account to manage users
-            and review activity.
+            Sign in with your OrionCampus administrator email and password.
           </p>
         </div>
 
@@ -122,24 +129,7 @@ export default function AdminLoginPage() {
           </div>
         )}
 
-        <div className="mt-6">
-          <GoogleAuthButton
-            label="Sign in with Google"
-            nextPath="/admin"
-            onError={(msg) => setError(msg)}
-            disabled={loading}
-          />
-        </div>
-
-        <div className="my-6 flex items-center gap-3">
-          <div className="h-px flex-1 bg-[#E2E8F0]" />
-          <span className="text-xs font-medium tracking-wider text-[#64748B] uppercase">
-            Or with email
-          </span>
-          <div className="h-px flex-1 bg-[#E2E8F0]" />
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
           <div>
             <label
               htmlFor="admin-email"

@@ -38,6 +38,44 @@ async function AdminPortalContent() {
       redirect("/admin/login");
     }
 
+    if (auth.status === 500) {
+      return (
+        <section className="mx-auto w-full max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-6 sm:p-8">
+            <div className="flex items-start gap-3">
+              <AlertCircle
+                className="mt-0.5 h-5 w-5 shrink-0 text-[#B45309]"
+                aria-hidden="true"
+              />
+              <div>
+                <h1 className="font-serif text-2xl font-semibold text-[#0F172A]">
+                  Could not verify administrator access
+                </h1>
+                <p className="mt-2 text-sm leading-relaxed text-[#92400E]">
+                  {auth.error}
+                </p>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <Link
+                    href="/admin/login"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#1B3B8C] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
+                  >
+                    <span>Go to Admin Sign In</span>
+                  </Link>
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                    <span>Back to Home</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     return (
       <section className="mx-auto flex w-full max-w-3xl items-center justify-center px-4 py-20 sm:px-6 lg:px-8">
         <div className="w-full rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center sm:p-10">
