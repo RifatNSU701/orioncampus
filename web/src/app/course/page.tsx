@@ -211,6 +211,7 @@ async function CourseHubContent() {
         <CourseAccordion
           phases={data.phases}
           completedLessonIds={data.completedLessonIds}
+          passedLabIds={data.passedLabIds}
           initialOpenPhaseTitle={initialOpenPhaseTitle}
         />
       </section>

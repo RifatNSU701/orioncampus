@@ -14,15 +14,18 @@ import type { PhaseGroup } from "@/lib/course-data";
 interface CourseAccordionProps {
   phases: PhaseGroup[];
   completedLessonIds: string[];
+  passedLabIds: string[];
   initialOpenPhaseTitle?: string;
 }
 
 export function CourseAccordion({
   phases,
   completedLessonIds,
+  passedLabIds,
   initialOpenPhaseTitle,
 }: CourseAccordionProps) {
   const completedSet = new Set(completedLessonIds);
+  const passedLabSet = new Set(passedLabIds);
 
   const [openPhases, setOpenPhases] = useState<string[]>(() => {
     if (initialOpenPhaseTitle) return [initialOpenPhaseTitle];
@@ -160,15 +163,28 @@ export function CourseAccordion({
                                 <h4 className="text-sm font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C] sm:text-base">
                                   {mod.title}
                                 </h4>
-                                {mod.labs.length > 0 && (
-                                  <span className="inline-flex items-center gap-1 rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2 py-0.5 text-[11px] font-medium text-[#1B3B8C]">
-                                    <FlaskConical
-                                      className="h-3 w-3"
-                                      aria-hidden="true"
-                                    />
-                                    Practice Lab
-                                  </span>
-                                )}
+                                {mod.labs.length > 0 && (() => {
+                                  const allLabsPassed = mod.labs.every((lab) =>
+                                    passedLabSet.has(lab.id)
+                                  );
+                                  return allLabsPassed ? (
+                                    <span className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-[11px] font-medium text-[#15803D]">
+                                      <CheckCircle2
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                      />
+                                      Lab Passed
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2 py-0.5 text-[11px] font-medium text-[#1B3B8C]">
+                                      <FlaskConical
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                      />
+                                      Lab Ready
+                                    </span>
+                                  );
+                                })()}
                               </div>
                               <p className="mt-1 text-xs leading-relaxed text-[#475569] sm:text-sm">
                                 {mod.summary}

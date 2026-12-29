@@ -151,6 +151,8 @@ export function ScenarioQuizLab({
   const questions = useMemo(() => parseQuestions(config), [config]);
   const passingScore =
     typeof config.passing_score === "number" ? config.passing_score : 80;
+  const animationType =
+    typeof config.animation_type === "string" ? config.animation_type : null;
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -334,7 +336,36 @@ export function ScenarioQuizLab({
   }
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-8">
+    <div className="space-y-6">
+      {animationType === "ospf_routing" && (
+        <div className="rounded-xl border border-[#DBEAFE] bg-[#F1F5FD] p-5">
+          <p className="text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
+            OSPF Area 0 &amp; Lowest-Cost Path Reference
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-lg border border-[#DBEAFE] bg-[#FFFFFF] p-3">
+              <p className="font-semibold text-[#0F172A]">Area 0 Backbone</p>
+              <p className="mt-1 text-[#475569]">
+                Every non-backbone area (Area 10, Area 20) connects through Area 0 to exchange routes.
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#DBEAFE] bg-[#FFFFFF] p-3">
+              <p className="font-semibold text-[#0F172A]">10 Gbps Fiber Link (Lower Cost)</p>
+              <p className="mt-1 text-[#475569]">
+                Cost = Reference Bandwidth / Link Bandwidth. Faster links win automatically over slow links.
+              </p>
+            </div>
+            <div className="rounded-lg border border-[#DBEAFE] bg-[#FFFFFF] p-3">
+              <p className="font-semibold text-[#0F172A]">Administrative Distance</p>
+              <p className="mt-1 font-mono text-[11px] text-[#334155]">
+                Connected 0 | Static 1 | EIGRP 90 | OSPF 110 | RIP 120
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 text-xs font-medium text-[#1B3B8C]">
@@ -443,6 +474,7 @@ export function ScenarioQuizLab({
           </button>
         </div>
       )}
+    </div>
     </div>
   );
 }

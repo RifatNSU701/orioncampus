@@ -97,6 +97,7 @@ async function LabWorkbenchContent({
           <SubnettingWorkbench
             labId={lab.id}
             labSlug={lab.slug}
+            config={lab.config}
             isSignedIn={isSignedIn}
             initialPassed={initialPassed}
             initialBestScore={initialBestScore}
@@ -107,6 +108,7 @@ async function LabWorkbenchContent({
           <PacketFlowSimulator
             labId={lab.id}
             labSlug={lab.slug}
+            config={lab.config}
             isSignedIn={isSignedIn}
             initialPassed={initialPassed}
             initialBestScore={initialBestScore}

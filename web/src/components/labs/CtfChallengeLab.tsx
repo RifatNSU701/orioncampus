@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
+  Activity,
   AlertCircle,
   CheckCircle2,
   ChevronDown,
@@ -21,6 +22,79 @@ interface CtfChallengeLabProps {
   initialPassed: boolean;
 }
 
+interface RuleRow {
+  number: string;
+  action: string;
+  protocol: string;
+  port: string;
+  effect: string;
+  tone: string;
+}
+
+interface AlertRow {
+  host: string;
+  service: string;
+  status: string;
+  metric: string;
+  tone: string;
+  note: string;
+}
+
+const DEFAULT_RULES: RuleRow[] = [
+  {
+    number: "10",
+    action: "permit",
+    protocol: "tcp",
+    port: "80 (HTTP)",
+    effect: "Unencrypted web traffic allowed",
+    tone: "verified",
+  },
+  {
+    number: "20",
+    action: "deny",
+    protocol: "ip",
+    port: "any",
+    effect: "Blocks HTTPS visitors (deny-all line)",
+    tone: "amber",
+  },
+];
+
+function parseRules(config: Record<string, unknown>): RuleRow[] {
+  if (!Array.isArray(config.rules)) return DEFAULT_RULES;
+  const rows: RuleRow[] = [];
+  for (const item of config.rules) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    rows.push({
+      number: String(raw.number ?? ""),
+      action: String(raw.action ?? ""),
+      protocol: String(raw.protocol ?? ""),
+      port: String(raw.port ?? ""),
+      effect: String(raw.effect ?? ""),
+      tone: String(raw.tone ?? "neutral"),
+    });
+  }
+  return rows.length > 0 ? rows : DEFAULT_RULES;
+}
+
+function parseAlerts(config: Record<string, unknown>): AlertRow[] {
+  if (!Array.isArray(config.alerts)) return [];
+  const rows: AlertRow[] = [];
+  for (const item of config.alerts) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    rows.push({
+      host: String(raw.host ?? ""),
+      service: String(raw.service ?? ""),
+      status: String(raw.status ?? ""),
+      metric: String(raw.metric ?? ""),
+      tone: String(raw.tone ?? "neutral"),
+      note: String(raw.note ?? ""),
+    });
+  }
+  return rows;
+}
+
 export function CtfChallengeLab({
   labId,
   labSlug,
@@ -29,17 +103,103 @@ export function CtfChallengeLab({
   isSignedIn,
   initialPassed,
 }: CtfChallengeLabProps) {
+  const mode =
+    config.mode === "log_triage" ? "log_triage" : "acl_tester";
   const difficulty =
     typeof config.difficulty === "string" ? config.difficulty : "beginner";
-  const configHint =
-    typeof config.hint === "string"
-      ? config.hint
-      : "Check the TCP port used by HTTPS and watch for the implicit deny rule.";
+  const tableTitle =
+    typeof config.table_title === "string"
+      ? config.table_title
+      : mode === "log_triage"
+        ? "Core Services Health Snapshot"
+        : "Current Firewall Rules (ACL 110 — Inbound on Edge Interface)";
+
+  const rules = useMemo(() => parseRules(config), [config]);
+  const alerts = useMemo(() => parseAlerts(config), [config]);
+
+  const ruleTesterConfig =
+    config.rule_tester && typeof config.rule_tester === "object"
+      ? (config.rule_tester as Record<string, unknown>)
+      : {};
+  const expectedAction =
+    typeof ruleTesterConfig.expected_action === "string"
+      ? ruleTesterConfig.expected_action
+      : "permit";
+  const expectedProtocol =
+    typeof ruleTesterConfig.expected_protocol === "string"
+      ? ruleTesterConfig.expected_protocol
+      : "tcp";
+  const expectedPort =
+    typeof ruleTesterConfig.expected_port === "string"
+      ? ruleTesterConfig.expected_port
+      : "443";
+  const ruleSuccessMsg =
+    typeof ruleTesterConfig.success_message === "string"
+      ? ruleTesterConfig.success_message
+      : "Rule accepted! Assemble the flag in uppercase as ORION{<ACTION>_<PROTOCOL>_<PORT>}.";
+  const ruleFailureMsg =
+    typeof ruleTesterConfig.failure_message === "string"
+      ? ruleTesterConfig.failure_message
+      : "Connection still blocked. Make sure your rule permits TCP traffic on port 443 before the deny-all line.";
+
+  const diagnosisConfig =
+    config.diagnosis && typeof config.diagnosis === "object"
+      ? (config.diagnosis as Record<string, unknown>)
+      : {};
+  const serviceOptions = Array.isArray(diagnosisConfig.service_options)
+    ? diagnosisConfig.service_options.map(String)
+    : ["DNS", "DHCP", "NTP", "SNMP"];
+  const hostOptions = Array.isArray(diagnosisConfig.host_options)
+    ? diagnosisConfig.host_options.map(String)
+    : [];
+  const expectedService =
+    typeof diagnosisConfig.expected_service === "string"
+      ? diagnosisConfig.expected_service
+      : "";
+  const expectedHost =
+    typeof diagnosisConfig.expected_host === "string"
+      ? diagnosisConfig.expected_host
+      : "";
+  const diagSuccessMsg =
+    typeof diagnosisConfig.success_message === "string"
+      ? diagnosisConfig.success_message
+      : "Root cause confirmed! Assemble the flag with underscores: ORION{<SERVICE>_<HOST_IP_WITH_UNDERSCORES>}.";
+  const diagFailureMsg =
+    typeof diagnosisConfig.failure_message === "string"
+      ? diagnosisConfig.failure_message
+      : "That combination is not the root cause. Review the CRITICAL alert row above.";
+
+  const hints = useMemo(() => {
+    if (
+      Array.isArray(config.hints) &&
+      config.hints.every((item) => typeof item === "string")
+    ) {
+      return config.hints as string[];
+    }
+    const configHint =
+      typeof config.hint === "string"
+        ? config.hint
+        : "Check the evidence table carefully and watch for the root cause.";
+    return [
+      configHint,
+      "Regular HTTP uses TCP port 80. Secure HTTPS websites require TCP port 443.",
+      "Submit your recovered flag in uppercase format ORION{...}.",
+    ];
+  }, [config]);
 
   const [openHint, setOpenHint] = useState<number | null>(null);
+
+  // ACL rule tester state
   const [selectedAction, setSelectedAction] = useState("permit");
   const [selectedProtocol, setSelectedProtocol] = useState("tcp");
   const [selectedPort, setSelectedPort] = useState("80");
+
+  // Log triage state
+  const [selectedService, setSelectedService] = useState(
+    serviceOptions[0] ?? ""
+  );
+  const [selectedHost, setSelectedHost] = useState(hostOptions[0] ?? "");
+
   const [testResult, setTestResult] = useState<{
     ok: boolean;
     message: string;
@@ -52,29 +212,26 @@ export function CtfChallengeLab({
   const [passedState, setPassedState] = useState(initialPassed);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
 
-  const hints = [
-    configHint,
-    "Regular HTTP uses TCP port 80. Secure HTTPS websites require TCP port 443.",
-    "Use the rule tester below to allow TCP port 443 before the deny-all line and inspect the recovered flag.",
-  ];
-
   function handleRuleTest() {
     if (
-      selectedAction === "permit" &&
-      selectedProtocol === "tcp" &&
-      selectedPort.trim() === "443"
+      selectedAction.toLowerCase() === expectedAction.toLowerCase() &&
+      selectedProtocol.toLowerCase() === expectedProtocol.toLowerCase() &&
+      selectedPort.trim() === expectedPort.trim()
     ) {
-      setTestResult({
-        ok: true,
-        message:
-          "HTTPS traffic restored (HTTP 200 OK). Recovered flag: ORION{PERMIT_TCP_443}",
-      });
+      setTestResult({ ok: true, message: ruleSuccessMsg });
     } else {
-      setTestResult({
-        ok: false,
-        message:
-          "Connection still blocked. Make sure your rule permits TCP traffic on port 443 before the deny-all line.",
-      });
+      setTestResult({ ok: false, message: ruleFailureMsg });
+    }
+  }
+
+  function handleDiagnosisCheck() {
+    if (
+      selectedService.toLowerCase() === expectedService.toLowerCase() &&
+      selectedHost.trim() === expectedHost.trim()
+    ) {
+      setTestResult({ ok: true, message: diagSuccessMsg });
+    } else {
+      setTestResult({ ok: false, message: diagFailureMsg });
     }
   }
 
@@ -124,7 +281,7 @@ export function CtfChallengeLab({
       } else {
         setVerifyError(
           data.message ||
-            "That flag is incorrect. Test your ACL rule and try again."
+            "That flag is incorrect. Check your investigation findings and try again."
         );
       }
     } catch {
@@ -136,7 +293,7 @@ export function CtfChallengeLab({
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left Pane: Scenario, Inspectable ACL Table & Hints */}
+      {/* Left Pane: Scenario, Evidence Table & Interactive Checker */}
       <div className="space-y-6 lg:col-span-7">
         <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -152,110 +309,254 @@ export function CtfChallengeLab({
           </p>
 
           <h3 className="mt-6 text-xs font-semibold tracking-wider text-[#0F172A] uppercase">
-            Current Firewall Rules (ACL 110 — Inbound on Edge Interface)
+            {tableTitle}
           </h3>
 
-          <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
-            <table className="w-full min-w-[460px] border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] font-semibold tracking-wide text-[#475569] uppercase">
-                  <th className="px-3.5 py-2.5">Rule #</th>
-                  <th className="px-3.5 py-2.5">Action</th>
-                  <th className="px-3.5 py-2.5">Protocol</th>
-                  <th className="px-3.5 py-2.5">Port</th>
-                  <th className="px-3.5 py-2.5">Observed Effect</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] font-mono">
-                <tr>
-                  <td className="px-3.5 py-2.5 text-[#475569]">10</td>
-                  <td className="px-3.5 py-2.5 text-[#15803D]">permit</td>
-                  <td className="px-3.5 py-2.5 text-[#0F172A]">tcp</td>
-                  <td className="px-3.5 py-2.5 text-[#0F172A]">80 (HTTP)</td>
-                  <td className="px-3.5 py-2.5 font-sans text-[#475569]">
-                    Unencrypted web traffic allowed
-                  </td>
-                </tr>
-                <tr className="bg-[#FFFBEB]/60">
-                  <td className="px-3.5 py-2.5 text-[#475569]">20</td>
-                  <td className="px-3.5 py-2.5 text-[#B45309]">deny</td>
-                  <td className="px-3.5 py-2.5 text-[#0F172A]">ip</td>
-                  <td className="px-3.5 py-2.5 text-[#0F172A]">any</td>
-                  <td className="px-3.5 py-2.5 font-sans text-[#92400E]">
-                    Blocks HTTPS visitors (implicit/explicit deny)
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Interactive Rule Tester */}
-          <div className="mt-6 rounded-lg border border-[#CBD5E1] bg-[#FAF9F6] p-5">
-            <div className="flex items-center gap-2">
-              <ShieldAlert
-                className="h-4 w-4 text-[#1B3B8C]"
-                aria-hidden="true"
-              />
-              <h3 className="text-sm font-semibold text-[#0F172A]">
-                Test a Missing Rule (Inserted at Rule #15)
-              </h3>
-            </div>
-            <p className="mt-1 text-xs text-[#475569]">
-              Build the rule that lets secure web visitors reach the server.
-            </p>
-
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <select
-                value={selectedAction}
-                onChange={(e) => setSelectedAction(e.target.value)}
-                aria-label="Rule action"
-                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
-              >
-                <option value="permit">permit</option>
-                <option value="deny">deny</option>
-              </select>
-
-              <select
-                value={selectedProtocol}
-                onChange={(e) => setSelectedProtocol(e.target.value)}
-                aria-label="Rule protocol"
-                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
-              >
-                <option value="tcp">tcp</option>
-                <option value="udp">udp</option>
-                <option value="icmp">icmp</option>
-              </select>
-
-              <input
-                type="text"
-                value={selectedPort}
-                onChange={(e) => setSelectedPort(e.target.value)}
-                placeholder="Port (e.g. 443)"
-                aria-label="Destination port"
-                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleRuleTest}
-              className="mt-4 rounded-md border border-[#1B3B8C] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#1B3B8C] transition-colors hover:bg-[#EFF4FC]"
-            >
-              Test Rule
-            </button>
-
-            {testResult && (
-              <div
-                className={`mt-4 rounded-md border p-3 text-xs leading-relaxed ${
-                  testResult.ok
-                    ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
-                    : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
-                }`}
-              >
-                <span className="font-mono">{testResult.message}</span>
+          {mode === "log_triage" ? (
+            <>
+              <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+                <table className="w-full min-w-[480px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] font-semibold tracking-wide text-[#475569] uppercase">
+                      <th className="px-3.5 py-2.5">Host IP</th>
+                      <th className="px-3.5 py-2.5">Service</th>
+                      <th className="px-3.5 py-2.5">Status</th>
+                      <th className="px-3.5 py-2.5">Observed Metric</th>
+                      <th className="px-3.5 py-2.5">Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0]">
+                    {alerts.map((row) => (
+                      <tr
+                        key={`${row.host}-${row.service}`}
+                        className={
+                          row.tone === "amber" ? "bg-[#FFFBEB]/70" : undefined
+                        }
+                      >
+                        <td className="px-3.5 py-2.5 font-mono text-[#0F172A]">
+                          {row.host}
+                        </td>
+                        <td className="px-3.5 py-2.5 font-semibold text-[#0F172A]">
+                          {row.service}
+                        </td>
+                        <td
+                          className={`px-3.5 py-2.5 font-mono font-semibold ${
+                            row.tone === "verified"
+                              ? "text-[#15803D]"
+                              : row.tone === "amber"
+                                ? "text-[#B45309]"
+                                : "text-[#475569]"
+                          }`}
+                        >
+                          {row.status}
+                        </td>
+                        <td className="px-3.5 py-2.5 font-mono text-[#334155]">
+                          {row.metric}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[#475569]">
+                          {row.note}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            )}
-          </div>
+
+              <div className="mt-6 rounded-lg border border-[#CBD5E1] bg-[#FAF9F6] p-5">
+                <div className="flex items-center gap-2">
+                  <Activity
+                    className="h-4 w-4 text-[#1B3B8C]"
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-sm font-semibold text-[#0F172A]">
+                    {typeof diagnosisConfig.title === "string"
+                      ? diagnosisConfig.title
+                      : "Confirm Root Cause"}
+                  </h3>
+                </div>
+                <p className="mt-1 text-xs text-[#475569]">
+                  {typeof diagnosisConfig.subtitle === "string"
+                    ? diagnosisConfig.subtitle
+                    : "Select the failing service and IP address to verify your analysis."}
+                </p>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <select
+                    value={selectedService}
+                    onChange={(e) => setSelectedService(e.target.value)}
+                    aria-label="Failing service"
+                    className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
+                  >
+                    {serviceOptions.map((svc) => (
+                      <option key={svc} value={svc}>
+                        {svc}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={selectedHost}
+                    onChange={(e) => setSelectedHost(e.target.value)}
+                    aria-label="Failing host IP"
+                    className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
+                  >
+                    {hostOptions.map((host) => (
+                      <option key={host} value={host}>
+                        {host}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDiagnosisCheck}
+                  className="mt-4 rounded-md border border-[#1B3B8C] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#1B3B8C] transition-colors hover:bg-[#EFF4FC]"
+                >
+                  Check Diagnosis
+                </button>
+
+                {testResult && (
+                  <div
+                    className={`mt-4 rounded-md border p-3 text-xs leading-relaxed ${
+                      testResult.ok
+                        ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                        : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                    }`}
+                  >
+                    <span>{testResult.message}</span>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+                <table className="w-full min-w-[460px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] font-semibold tracking-wide text-[#475569] uppercase">
+                      <th className="px-3.5 py-2.5">Rule #</th>
+                      <th className="px-3.5 py-2.5">Action</th>
+                      <th className="px-3.5 py-2.5">Protocol</th>
+                      <th className="px-3.5 py-2.5">Port</th>
+                      <th className="px-3.5 py-2.5">Observed Effect</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] font-mono">
+                    {rules.map((rule) => (
+                      <tr
+                        key={rule.number}
+                        className={
+                          rule.tone === "amber" ? "bg-[#FFFBEB]/60" : undefined
+                        }
+                      >
+                        <td className="px-3.5 py-2.5 text-[#475569]">
+                          {rule.number}
+                        </td>
+                        <td
+                          className={`px-3.5 py-2.5 ${
+                            rule.tone === "verified"
+                              ? "text-[#15803D]"
+                              : rule.tone === "amber"
+                                ? "text-[#B45309]"
+                                : "text-[#0F172A]"
+                          }`}
+                        >
+                          {rule.action}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[#0F172A]">
+                          {rule.protocol}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[#0F172A]">
+                          {rule.port}
+                        </td>
+                        <td
+                          className={`px-3.5 py-2.5 font-sans ${
+                            rule.tone === "amber"
+                              ? "text-[#92400E]"
+                              : "text-[#475569]"
+                          }`}
+                        >
+                          {rule.effect}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="mt-6 rounded-lg border border-[#CBD5E1] bg-[#FAF9F6] p-5">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert
+                    className="h-4 w-4 text-[#1B3B8C]"
+                    aria-hidden="true"
+                  />
+                  <h3 className="text-sm font-semibold text-[#0F172A]">
+                    {typeof ruleTesterConfig.title === "string"
+                      ? ruleTesterConfig.title
+                      : "Test a Missing Rule (Inserted at Rule #15)"}
+                  </h3>
+                </div>
+                <p className="mt-1 text-xs text-[#475569]">
+                  {typeof ruleTesterConfig.subtitle === "string"
+                    ? ruleTesterConfig.subtitle
+                    : "Build the rule that lets secure web visitors reach the server."}
+                </p>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <select
+                    value={selectedAction}
+                    onChange={(e) => setSelectedAction(e.target.value)}
+                    aria-label="Rule action"
+                    className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
+                  >
+                    <option value="permit">permit</option>
+                    <option value="deny">deny</option>
+                  </select>
+
+                  <select
+                    value={selectedProtocol}
+                    onChange={(e) => setSelectedProtocol(e.target.value)}
+                    aria-label="Rule protocol"
+                    className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
+                  >
+                    <option value="tcp">tcp</option>
+                    <option value="udp">udp</option>
+                    <option value="icmp">icmp</option>
+                  </select>
+
+                  <input
+                    type="text"
+                    value={selectedPort}
+                    onChange={(e) => setSelectedPort(e.target.value)}
+                    placeholder="Port (e.g. 443)"
+                    aria-label="Destination port"
+                    className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A]"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleRuleTest}
+                  className="mt-4 rounded-md border border-[#1B3B8C] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#1B3B8C] transition-colors hover:bg-[#EFF4FC]"
+                >
+                  Test Rule
+                </button>
+
+                {testResult && (
+                  <div
+                    className={`mt-4 rounded-md border p-3 text-xs leading-relaxed ${
+                      testResult.ok
+                        ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                        : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                    }`}
+                  >
+                    <span className="font-mono">{testResult.message}</span>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Progressive Expandable Hints */}
@@ -320,7 +621,7 @@ export function CtfChallengeLab({
           </div>
 
           <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-            Paste the flag recovered after fixing the blocked HTTPS rule. Flags
+            Submit the flag derived from your verified findings above. Flags
             follow the format{" "}
             <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs text-[#0F172A]">
               ORION&#123;...&#125;

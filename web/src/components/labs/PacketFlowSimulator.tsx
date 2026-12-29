@@ -14,6 +14,7 @@ import {
 interface PacketFlowSimulatorProps {
   labId: string;
   labSlug: string;
+  config?: Record<string, unknown>;
   isSignedIn: boolean;
   initialPassed: boolean;
   initialBestScore: number;
@@ -240,14 +241,110 @@ const CONCEPT_QUESTIONS = [
   },
 ];
 
+interface ConceptQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+function parseScenarios(config?: Record<string, unknown>): FlowScenario[] {
+  if (!config || !Array.isArray(config.scenarios)) return SCENARIOS;
+  const parsed: FlowScenario[] = [];
+  for (const raw of config.scenarios) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    if (
+      typeof item.id === "string" &&
+      typeof item.title === "string" &&
+      typeof item.subtitle === "string" &&
+      Array.isArray(item.stages)
+    ) {
+      const stages: FlowStage[] = [];
+      for (const rawStage of item.stages) {
+        if (!rawStage || typeof rawStage !== "object") continue;
+        const st = rawStage as Record<string, unknown>;
+        if (
+          typeof st.step === "number" &&
+          typeof st.layerTitle === "string" &&
+          typeof st.location === "string" &&
+          typeof st.summary === "string" &&
+          Array.isArray(st.headers)
+        ) {
+          const headers = st.headers
+            .filter((h): h is Record<string, unknown> => Boolean(h && typeof h === "object"))
+            .map((h) => ({
+              label: String(h.label ?? ""),
+              detail: String(h.detail ?? ""),
+              emphasis:
+                h.emphasis === "cobalt" || h.emphasis === "slate"
+                  ? h.emphasis
+                  : "neutral",
+            })) as FlowStage["headers"];
+          stages.push({
+            step: st.step,
+            layerTitle: st.layerTitle,
+            location: st.location,
+            summary: st.summary,
+            headers,
+          });
+        }
+      }
+      if (stages.length > 0) {
+        parsed.push({
+          id: item.id,
+          title: item.title,
+          subtitle: item.subtitle,
+          stages,
+        });
+      }
+    }
+  }
+  return parsed.length > 0 ? parsed : SCENARIOS;
+}
+
+function parseConceptQuestions(
+  config?: Record<string, unknown>
+): ConceptQuestion[] {
+  if (!config || !Array.isArray(config.concept_questions)) {
+    return CONCEPT_QUESTIONS;
+  }
+  const parsed: ConceptQuestion[] = [];
+  for (let i = 0; i < config.concept_questions.length; i += 1) {
+    const raw = config.concept_questions[i];
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    if (
+      typeof item.question === "string" &&
+      Array.isArray(item.options) &&
+      item.options.every((opt) => typeof opt === "string") &&
+      typeof item.correctIndex === "number" &&
+      typeof item.explanation === "string"
+    ) {
+      parsed.push({
+        id: typeof item.id === "string" ? item.id : `cq-${i + 1}`,
+        question: item.question,
+        options: item.options,
+        correctIndex: item.correctIndex,
+        explanation: item.explanation,
+      });
+    }
+  }
+  return parsed.length > 0 ? parsed : CONCEPT_QUESTIONS;
+}
+
 export function PacketFlowSimulator({
   labId,
   labSlug,
+  config,
   isSignedIn,
   initialPassed,
   initialBestScore,
 }: PacketFlowSimulatorProps) {
-  const [scenarioId, setScenarioId] = useState(SCENARIOS[0].id);
+  const scenarios = parseScenarios(config);
+  const conceptQuestions = parseConceptQuestions(config);
+  const [scenarioId, setScenarioId] = useState(scenarios[0].id);
   const [stageIndex, setStageIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -258,7 +355,7 @@ export function PacketFlowSimulator({
   const [bestScore, setBestScore] = useState(initialBestScore);
 
   const scenario =
-    SCENARIOS.find((item) => item.id === scenarioId) ?? SCENARIOS[0];
+    scenarios.find((item) => item.id === scenarioId) ?? scenarios[0];
   const stage = scenario.stages[stageIndex];
 
   function switchScenario(nextId: string) {
@@ -272,13 +369,13 @@ export function PacketFlowSimulator({
     setSubmitted(true);
 
     let correctCount = 0;
-    for (const q of CONCEPT_QUESTIONS) {
+    for (const q of conceptQuestions) {
       if (selectedAnswers[q.id] === q.correctIndex) {
         correctCount += 1;
       }
     }
-    const score = Math.round((correctCount / CONCEPT_QUESTIONS.length) * 100);
-    const passed = correctCount >= 2;
+    const score = Math.round((correctCount / conceptQuestions.length) * 100);
+    const passed = correctCount >= Math.ceil(conceptQuestions.length * 0.66);
 
     if (!isSignedIn) {
       return;
@@ -319,7 +416,7 @@ export function PacketFlowSimulator({
       {/* Scenario Selector */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:px-5">
         <div className="flex flex-wrap gap-2">
-          {SCENARIOS.map((item) => {
+          {scenarios.map((item) => {
             const active = item.id === scenario.id;
             return (
               <button
@@ -367,8 +464,13 @@ export function PacketFlowSimulator({
           </span>
         </div>
 
-        {/* 7-Stage Step Buttons */}
-        <div className="mt-6 grid grid-cols-7 gap-2">
+        {/* Stage Step Buttons */}
+        <div
+          className="mt-6 grid gap-2"
+          style={{
+            gridTemplateColumns: `repeat(${scenario.stages.length}, minmax(0, 1fr))`,
+          }}
+        >
           {scenario.stages.map((item, idx) => {
             const isCurrent = idx === stageIndex;
             const isPast = idx < stageIndex;
@@ -509,7 +611,7 @@ export function PacketFlowSimulator({
         )}
 
         <div className="mt-6 space-y-5">
-          {CONCEPT_QUESTIONS.map((q, index) => {
+          {conceptQuestions.map((q, index) => {
             const chosen = selectedAnswers[q.id];
             const isCorrect = submitted && chosen === q.correctIndex;
 

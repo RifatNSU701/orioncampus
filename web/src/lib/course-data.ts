@@ -56,6 +56,7 @@ export interface CourseHubData {
   phases: PhaseGroup[];
   allLessons: LessonNavItem[];
   completedLessonIds: string[];
+  passedLabIds: string[];
   isSignedIn: boolean;
   courseCompletedAt: string | null;
   totalLessons: number;
@@ -92,6 +93,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
       phases: [],
       allLessons: [],
       completedLessonIds: [],
+      passedLabIds: [],
       isSignedIn: false,
       courseCompletedAt: null,
       totalLessons: 0,
@@ -120,6 +122,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         phases: [],
         allLessons: [],
         completedLessonIds: [],
+        passedLabIds: [],
         isSignedIn: Boolean(user),
         courseCompletedAt: null,
         totalLessons: 0,
@@ -136,6 +139,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         phases: [],
         allLessons: [],
         completedLessonIds: [],
+        passedLabIds: [],
         isSignedIn: Boolean(user),
         courseCompletedAt: null,
         totalLessons: 0,
@@ -157,6 +161,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         phases: [],
         allLessons: [],
         completedLessonIds: [],
+        passedLabIds: [],
         isSignedIn: Boolean(user),
         courseCompletedAt: null,
         totalLessons: 0,
@@ -167,34 +172,42 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
     const modules = moduleRows ?? [];
     const moduleIds = modules.map((m) => m.id);
 
-    const [lessonsRes, labsRes, progressRes, profileRes] = await Promise.all([
-      moduleIds.length > 0
-        ? supabase
-            .from("lessons")
-            .select("id, module_id, slug, title, order_index")
-            .in("module_id", moduleIds)
-            .order("order_index", { ascending: true })
-        : Promise.resolve({ data: [], error: null }),
-      moduleIds.length > 0
-        ? supabase
-            .from("labs_public")
-            .select("id, module_id, slug, title, lab_type")
-            .in("module_id", moduleIds)
-        : Promise.resolve({ data: [], error: null }),
-      user
-        ? supabase
-            .from("user_lesson_progress")
-            .select("lesson_id")
-            .eq("user_id", user.id)
-        : Promise.resolve({ data: [], error: null }),
-      user
-        ? supabase
-            .from("profiles")
-            .select("course_completed_at")
-            .eq("id", user.id)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-    ]);
+    const [lessonsRes, labsRes, progressRes, labAttemptsRes, profileRes] =
+      await Promise.all([
+        moduleIds.length > 0
+          ? supabase
+              .from("lessons")
+              .select("id, module_id, slug, title, order_index")
+              .in("module_id", moduleIds)
+              .order("order_index", { ascending: true })
+          : Promise.resolve({ data: [], error: null }),
+        moduleIds.length > 0
+          ? supabase
+              .from("labs_public")
+              .select("id, module_id, slug, title, lab_type")
+              .in("module_id", moduleIds)
+          : Promise.resolve({ data: [], error: null }),
+        user
+          ? supabase
+              .from("user_lesson_progress")
+              .select("lesson_id")
+              .eq("user_id", user.id)
+          : Promise.resolve({ data: [], error: null }),
+        user
+          ? supabase
+              .from("user_lab_attempts")
+              .select("lab_id, passed")
+              .eq("user_id", user.id)
+              .eq("passed", true)
+          : Promise.resolve({ data: [], error: null }),
+        user
+          ? supabase
+              .from("profiles")
+              .select("course_completed_at")
+              .eq("id", user.id)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
 
     if (lessonsRes.error) {
       return {
@@ -204,6 +217,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         phases: [],
         allLessons: [],
         completedLessonIds: [],
+        passedLabIds: [],
         isSignedIn: Boolean(user),
         courseCompletedAt: null,
         totalLessons: 0,
@@ -293,6 +307,10 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
       .map((row) => row.lesson_id)
       .filter((id) => courseLessonIdSet.has(id));
 
+    const passedLabIds = !labAttemptsRes.error
+      ? (labAttemptsRes.data ?? []).map((row) => row.lab_id)
+      : [];
+
     return {
       configured: true,
       error: null,
@@ -306,6 +324,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
       phases: Array.from(phaseMap.values()),
       allLessons,
       completedLessonIds,
+      passedLabIds,
       isSignedIn: Boolean(user),
       courseCompletedAt: profileRes.data?.course_completed_at ?? null,
       totalLessons: allLessons.length,
@@ -322,6 +341,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
       phases: [],
       allLessons: [],
       completedLessonIds: [],
+      passedLabIds: [],
       isSignedIn: false,
       courseCompletedAt: null,
       totalLessons: 0,

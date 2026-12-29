@@ -14,6 +14,7 @@ import {
 interface SubnettingWorkbenchProps {
   labId: string;
   labSlug: string;
+  config?: Record<string, unknown>;
   isSignedIn: boolean;
   initialPassed: boolean;
   initialBestScore: number;
@@ -145,13 +146,53 @@ function calculateSubnet(ipInput: string, prefix: number): SubnetResult | null {
   };
 }
 
+function parseDrillQuestions(config?: Record<string, unknown>): DrillQuestion[] {
+  if (!config || !Array.isArray(config.questions)) return DRILL_QUESTIONS;
+  const parsed: DrillQuestion[] = [];
+  for (let i = 0; i < config.questions.length; i += 1) {
+    const raw = config.questions[i];
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    if (
+      typeof item.prompt === "string" &&
+      typeof item.answer === "string" &&
+      typeof item.explanation === "string"
+    ) {
+      parsed.push({
+        id: typeof item.id === "string" ? item.id : `dq-${i + 1}`,
+        cidrBlock:
+          typeof item.cidrBlock === "string" ? item.cidrBlock : "CIDR Task",
+        prompt: item.prompt,
+        answer: item.answer,
+        placeholder:
+          typeof item.placeholder === "string"
+            ? item.placeholder
+            : "Type your answer",
+        explanation: item.explanation,
+      });
+    }
+  }
+  return parsed.length > 0 ? parsed : DRILL_QUESTIONS;
+}
+
 export function SubnettingWorkbench({
   labId,
   labSlug,
+  config,
   isSignedIn,
   initialPassed,
   initialBestScore,
 }: SubnettingWorkbenchProps) {
+  const drillQuestions = useMemo(() => parseDrillQuestions(config), [config]);
+  const drillTitle =
+    config && typeof config.title === "string"
+      ? config.title
+      : "Graded Subnetting Drill";
+  const drillDescription =
+    config && typeof config.description === "string"
+      ? config.description
+      : "Answer all five everyday CIDR questions. Score 80% or higher (4 out of 5) to pass this lab.";
+
   const [activeTab, setActiveTab] = useState<"explorer" | "drill">("explorer");
   const [ipInput, setIpInput] = useState("192.168.10.25");
   const [cidr, setCidr] = useState(26);
@@ -169,16 +210,22 @@ export function SubnettingWorkbench({
   const drillResult = useMemo(() => {
     if (!submitted) return null;
     let correctCount = 0;
-    const details = DRILL_QUESTIONS.map((q) => {
+    const details = drillQuestions.map((q) => {
       const userVal = (answers[q.id] ?? "").trim();
-      const isCorrect = userVal === q.answer;
+      const isCorrect = userVal.toUpperCase() === q.answer.toUpperCase();
       if (isCorrect) correctCount += 1;
       return { ...q, userVal, isCorrect };
     });
-    const score = Math.round((correctCount / DRILL_QUESTIONS.length) * 100);
+    const score = Math.round((correctCount / drillQuestions.length) * 100);
     const passed = score >= 80;
-    return { correctCount, total: DRILL_QUESTIONS.length, score, passed, details };
-  }, [answers, submitted]);
+    return {
+      correctCount,
+      total: drillQuestions.length,
+      score,
+      passed,
+      details,
+    };
+  }, [answers, drillQuestions, submitted]);
 
   async function handleSubmitDrill() {
     setSaveError("");
@@ -186,12 +233,12 @@ export function SubnettingWorkbench({
     setSubmitted(true);
 
     let correctCount = 0;
-    for (const q of DRILL_QUESTIONS) {
-      if ((answers[q.id] ?? "").trim() === q.answer) {
+    for (const q of drillQuestions) {
+      if ((answers[q.id] ?? "").trim().toUpperCase() === q.answer.toUpperCase()) {
         correctCount += 1;
       }
     }
-    const score = Math.round((correctCount / DRILL_QUESTIONS.length) * 100);
+    const score = Math.round((correctCount / drillQuestions.length) * 100);
     const passed = score >= 80;
 
     if (!isSignedIn) {
@@ -489,11 +536,10 @@ export function SubnettingWorkbench({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
-                Graded Subnetting Drill
+                {drillTitle}
               </h2>
               <p className="mt-1.5 text-sm text-[#475569]">
-                Answer all five everyday CIDR questions. Score 80% or higher (4
-                out of 5) to pass this lab.
+                {drillDescription}
               </p>
             </div>
             {submitted && (
@@ -523,7 +569,7 @@ export function SubnettingWorkbench({
           )}
 
           <div className="mt-6 space-y-5">
-            {DRILL_QUESTIONS.map((q, index) => {
+            {drillQuestions.map((q, index) => {
               const resultItem = drillResult?.details.find(
                 (item) => item.id === q.id
               );
@@ -535,7 +581,7 @@ export function SubnettingWorkbench({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
-                      Question {index + 1} of {DRILL_QUESTIONS.length}
+                      Question {index + 1} of {drillQuestions.length}
                     </span>
                     <span className="rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 font-mono text-xs text-[#334155]">
                       {q.cidrBlock}
