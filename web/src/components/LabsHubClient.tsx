@@ -15,6 +15,7 @@ import {
 import type { LabListItem, LabType } from "@/lib/labs-data";
 
 type FilterKey = "all" | "simulators" | "cli_ctf" | "quizzes";
+type PhaseFilterKey = "all" | "phase_1_4" | "phase_5_6" | "phase_7_8";
 
 interface LabsHubClientProps {
   labs: LabListItem[];
@@ -35,7 +36,7 @@ const LAB_TYPE_META: Record<
   quiz: { label: "Scenario Quiz", icon: ClipboardCheck },
 };
 
-function matchesFilter(labType: LabType, filter: FilterKey): boolean {
+function matchesTypeFilter(labType: LabType, filter: FilterKey): boolean {
   if (filter === "all") return true;
   if (filter === "simulators") {
     return labType === "subnetting" || labType === "packet_flow";
@@ -46,86 +47,217 @@ function matchesFilter(labType: LabType, filter: FilterKey): boolean {
   return labType === "quiz";
 }
 
+function matchesPhaseFilter(
+  moduleNumber: number,
+  phaseFilter: PhaseFilterKey
+): boolean {
+  if (phaseFilter === "all") return true;
+  if (phaseFilter === "phase_1_4") {
+    return moduleNumber >= 1 && moduleNumber <= 12;
+  }
+  if (phaseFilter === "phase_5_6") {
+    return moduleNumber >= 13 && moduleNumber <= 16;
+  }
+  return moduleNumber >= 17 && moduleNumber <= 23;
+}
+
 export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [phaseFilter, setPhaseFilter] = useState<PhaseFilterKey>("all");
+
+  const sortedLabs = useMemo(
+    () =>
+      [...labs].sort(
+        (a, b) => a.moduleNumber - b.moduleNumber || a.title.localeCompare(b.title)
+      ),
+    [labs]
+  );
+
+  const phaseOptions: Array<{
+    key: PhaseFilterKey;
+    label: string;
+    count: number;
+  }> = useMemo(
+    () => [
+      { key: "all", label: "All Phases", count: sortedLabs.length },
+      {
+        key: "phase_1_4",
+        label: "Phase 1–4 (Core)",
+        count: sortedLabs.filter((l) =>
+          matchesPhaseFilter(l.moduleNumber, "phase_1_4")
+        ).length,
+      },
+      {
+        key: "phase_5_6",
+        label: "Phase 5–6 (Security & Automation)",
+        count: sortedLabs.filter((l) =>
+          matchesPhaseFilter(l.moduleNumber, "phase_5_6")
+        ).length,
+      },
+      {
+        key: "phase_7_8",
+        label: "Phase 7–8 (MikroTik & Cloud)",
+        count: sortedLabs.filter((l) =>
+          matchesPhaseFilter(l.moduleNumber, "phase_7_8")
+        ).length,
+      },
+    ],
+    [sortedLabs]
+  );
+
+  const phaseScopedLabs = useMemo(
+    () =>
+      sortedLabs.filter((lab) =>
+        matchesPhaseFilter(lab.moduleNumber, phaseFilter)
+      ),
+    [sortedLabs, phaseFilter]
+  );
 
   const filterOptions: Array<{ key: FilterKey; label: string; count: number }> =
     useMemo(
       () => [
-        { key: "all", label: "All", count: labs.length },
+        { key: "all", label: "All", count: phaseScopedLabs.length },
         {
           key: "simulators",
           label: "Simulators",
-          count: labs.filter((l) => matchesFilter(l.labType, "simulators"))
-            .length,
+          count: phaseScopedLabs.filter((l) =>
+            matchesTypeFilter(l.labType, "simulators")
+          ).length,
         },
         {
           key: "cli_ctf",
           label: "CLI & CTF",
-          count: labs.filter((l) => matchesFilter(l.labType, "cli_ctf")).length,
+          count: phaseScopedLabs.filter((l) =>
+            matchesTypeFilter(l.labType, "cli_ctf")
+          ).length,
         },
         {
           key: "quizzes",
           label: "Quizzes",
-          count: labs.filter((l) => matchesFilter(l.labType, "quizzes")).length,
+          count: phaseScopedLabs.filter((l) =>
+            matchesTypeFilter(l.labType, "quizzes")
+          ).length,
         },
       ],
-      [labs]
+      [phaseScopedLabs]
     );
 
   const visibleLabs = useMemo(
-    () => labs.filter((lab) => matchesFilter(lab.labType, filter)),
-    [labs, filter]
+    () =>
+      phaseScopedLabs.filter((lab) => matchesTypeFilter(lab.labType, filter)),
+    [phaseScopedLabs, filter]
   );
 
   return (
-    <div>
-      {/* Filter Pills */}
-      <div
-        className="flex flex-wrap items-center gap-2"
-        role="group"
-        aria-label="Filter practice labs"
-      >
-        {filterOptions.map((opt) => {
-          const isActive = filter === opt.key;
-          return (
-            <button
-              key={opt.key}
-              type="button"
-              onClick={() => setFilter(opt.key)}
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium transition-colors sm:text-sm ${
-                isActive
-                  ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
-                  : "border-[#CBD5E1] bg-[#FFFFFF] text-[#334155] hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
-              }`}
+    <div className="space-y-6">
+      {/* Phase Filter Bar */}
+      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+              Filter by Phase
+            </p>
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Filter labs by course phase"
             >
-              <span>{opt.label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
-                  isActive
-                    ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
-                    : "bg-[#F1F5F9] text-[#475569]"
-                }`}
-              >
-                {opt.count}
-              </span>
-            </button>
-          );
-        })}
+              {phaseOptions.map((opt) => {
+                const isActive = phaseFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setPhaseFilter(opt.key)}
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      isActive
+                        ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                        : "border-[#E2E8F0] bg-[#FAF9F6] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                      ({opt.count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-[#E2E8F0] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+            <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+              Filter by Lab Type
+            </p>
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Filter practice labs by type"
+            >
+              {filterOptions.map((opt) => {
+                const isActive = filter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setFilter(opt.key)}
+                    className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      isActive
+                        ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                        : "border-[#CBD5E1] bg-[#FFFFFF] text-[#334155] hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                        isActive
+                          ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
+                          : "bg-[#F1F5F9] text-[#475569]"
+                      }`}
+                    >
+                      {opt.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Results Count */}
+      <div className="flex items-center justify-between text-xs text-[#64748B]">
+        <span className="tabular-nums">
+          Showing {visibleLabs.length} of {sortedLabs.length} practice labs
+          (ordered Module 01 to {String(Math.max(...sortedLabs.map((l) => l.moduleNumber), 0)).padStart(2, "0")})
+        </span>
+        {(phaseFilter !== "all" || filter !== "all") && (
+          <button
+            type="button"
+            onClick={() => {
+              setPhaseFilter("all");
+              setFilter("all");
+            }}
+            className="font-medium text-[#1B3B8C] hover:text-[#152E6E]"
+          >
+            Reset filters
+          </button>
+        )}
       </div>
 
       {/* Labs Grid */}
       {visibleLabs.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-sm text-[#475569]">
-          No practice labs match this filter yet.
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-sm text-[#475569]">
+          No practice labs match these filters yet.
         </div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {visibleLabs.map((lab) => {
             const meta = LAB_TYPE_META[lab.labType];
             const Icon = meta.icon;
             const passed = lab.attempt?.passed === true;
             const attempted = Boolean(lab.attempt && !lab.attempt.passed);
+            const moduleBadge = `Module ${String(lab.moduleNumber).padStart(2, "0")}`;
 
             return (
               <article
@@ -139,11 +271,11 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1B3B8C] tabular-nums">
+                          {moduleBadge}
+                        </span>
                         <span className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2 py-0.5 text-[11px] font-medium text-[#334155]">
                           {meta.label}
-                        </span>
-                        <span className="rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] text-[#1B3B8C]">
-                          Module {lab.moduleNumber}
                         </span>
                       </div>
                     </div>

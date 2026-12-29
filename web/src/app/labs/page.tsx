@@ -77,49 +77,84 @@ async function LabsHubContent() {
         </p>
       </header>
 
-      {/* Signed-in Summary Stats */}
+      {/* Signed-in Summary Stats & Lab Mastery Progress Bar */}
       {data.isSignedIn ? (
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium tracking-wide text-[#475569] uppercase">
-                Labs Passed
-              </p>
-              <CheckCircle2
-                className="h-4 w-4 text-[#15803D]"
-                aria-hidden="true"
+        <div className="mt-8 space-y-4">
+          <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+              <span className="text-[#475569] uppercase tracking-wider font-semibold">
+                Lab Mastery Progress
+              </span>
+              <span className="font-mono text-[#0F172A] tabular-nums">
+                {data.stats.passedCount} of {data.stats.totalLabs} Labs Passed
+                {data.stats.totalLabs > 0
+                  ? ` (${Math.round((data.stats.passedCount / data.stats.totalLabs) * 100)}%)`
+                  : ""}
+              </span>
+            </div>
+            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  data.stats.totalLabs > 0 &&
+                  data.stats.passedCount >= data.stats.totalLabs
+                    ? "bg-[#15803D]"
+                    : "bg-[#1B3B8C]"
+                }`}
+                style={{
+                  width: `${
+                    data.stats.totalLabs > 0
+                      ? Math.round(
+                          (data.stats.passedCount / data.stats.totalLabs) * 100
+                        )
+                      : 0
+                  }%`,
+                }}
               />
             </div>
-            <p className="mt-2 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
-              {data.stats.passedCount} / {data.stats.totalLabs}
-            </p>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium tracking-wide text-[#475569] uppercase">
-                Average Score
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium tracking-wide text-[#475569] uppercase">
+                  Labs Passed
+                </p>
+                <CheckCircle2
+                  className="h-4 w-4 text-[#15803D]"
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="mt-2 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
+                {data.stats.passedCount} / {data.stats.totalLabs}
               </p>
-              <Target className="h-4 w-4 text-[#1B3B8C]" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
-              {data.stats.averageScore}%
-            </p>
-          </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium tracking-wide text-[#475569] uppercase">
-                Total Attempts
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium tracking-wide text-[#475569] uppercase">
+                  Average Score
+                </p>
+                <Target className="h-4 w-4 text-[#1B3B8C]" aria-hidden="true" />
+              </div>
+              <p className="mt-2 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
+                {data.stats.averageScore}%
               </p>
-              <ClipboardList
-                className="h-4 w-4 text-[#1B3B8C]"
-                aria-hidden="true"
-              />
             </div>
-            <p className="mt-2 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
-              {data.stats.totalAttempts}
-            </p>
+
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium tracking-wide text-[#475569] uppercase">
+                  Total Attempts
+                </p>
+                <ClipboardList
+                  className="h-4 w-4 text-[#1B3B8C]"
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="mt-2 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
+                {data.stats.totalAttempts}
+              </p>
+            </div>
           </div>
         </div>
       ) : (
@@ -142,7 +177,11 @@ async function LabsHubContent() {
           <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#475569]">
             No practice labs have been seeded yet. Run{" "}
             <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs">
-              supabase/migrations/002_networking_course_seed.sql
+              supabase/migrations/004_modules_1_to_12_full.sql
+            </code>{" "}
+            and{" "}
+            <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs">
+              005_modules_13_to_23_full.sql
             </code>{" "}
             in Supabase.
           </div>
