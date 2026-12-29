@@ -50,6 +50,14 @@ export function Footer() {
                     Practice Labs
                   </Link>
                 </li>
+                <li>
+                  <Link
+                    href="/exam"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    Final Exam
+                  </Link>
+                </li>
               </ul>
             </div>
 

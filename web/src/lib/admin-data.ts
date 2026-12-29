@@ -22,6 +22,8 @@ export interface AdminUserRow {
   lessons_completed: number;
   labs_passed: number;
   average_score: number;
+  best_exam_score: number | null;
+  certificate_code: string | null;
 }
 
 export interface AdminAuditLogRow {
@@ -69,6 +71,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     lessonsCountRes,
     lessonProgressRes,
     labAttemptsRes,
+    examAttemptsRes,
     auditLogsRes,
   ] = await Promise.all([
     supabaseAdmin
@@ -86,6 +89,9 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
       .eq("modules.courses.is_published", true),
     supabaseAdmin.from("user_lesson_progress").select("user_id, lesson_id"),
     supabaseAdmin.from("user_lab_attempts").select("user_id, passed, score"),
+    supabaseAdmin
+      .from("exam_attempts")
+      .select("user_id, score_percent, passed, certificate_code"),
     supabaseAdmin
       .from("admin_audit_logs")
       .select("id, admin_id, target_user_id, action, details, created_at")
@@ -138,6 +144,38 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     labStatsByUser.set(row.user_id, current);
   }
 
+  const examStatsByUser = new Map<
+    string,
+    { bestScore: number; certificateCode: string | null }
+  >();
+  if (!examAttemptsRes.error && examAttemptsRes.data) {
+    for (const row of examAttemptsRes.data) {
+      const score =
+        typeof row.score_percent === "number" ? row.score_percent : 0;
+      const certCode =
+        row.passed && typeof row.certificate_code === "string"
+          ? row.certificate_code
+          : null;
+      const existing = examStatsByUser.get(row.user_id);
+      if (!existing) {
+        examStatsByUser.set(row.user_id, {
+          bestScore: score,
+          certificateCode: certCode,
+        });
+      } else {
+        const nextBest = Math.max(existing.bestScore, score);
+        const nextCert =
+          score >= existing.bestScore && certCode
+            ? certCode
+            : existing.certificateCode ?? certCode;
+        examStatsByUser.set(row.user_id, {
+          bestScore: nextBest,
+          certificateCode: nextCert,
+        });
+      }
+    }
+  }
+
   const profileLookup = new Map<string, RawProfile>();
   const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
@@ -159,6 +197,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     }
 
     const labAgg = labStatsByUser.get(profile.id);
+    const examAgg = examStatsByUser.get(profile.id);
     const averageScore =
       labAgg && labAgg.totalAttempts > 0
         ? Math.round(labAgg.scoreSum / labAgg.totalAttempts)
@@ -176,6 +215,8 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
       lessons_completed: lessonCountsByUser.get(profile.id) ?? 0,
       labs_passed: labAgg?.passed ?? 0,
       average_score: averageScore,
+      best_exam_score: examAgg ? examAgg.bestScore : null,
+      certificate_code: examAgg?.certificateCode ?? null,
     };
   });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -429,13 +430,14 @@ export function AdminDashboardClient({
 
         {/* Users Table */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1080px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] text-xs font-semibold tracking-wider text-[#475569] uppercase">
                 <th className="px-5 py-3.5">User</th>
                 <th className="px-4 py-3.5">Role</th>
                 <th className="px-4 py-3.5">Signed Up</th>
                 <th className="px-4 py-3.5">Course Progress</th>
+                <th className="px-4 py-3.5">Exam &amp; Certificate</th>
                 <th className="px-4 py-3.5">Status</th>
                 <th className="px-4 py-3.5">Last Active</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
@@ -445,7 +447,7 @@ export function AdminDashboardClient({
               {filteredUsers.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-5 py-12 text-center text-sm text-[#475569]"
                   >
                     No users match your current search or filter.
@@ -528,6 +530,32 @@ export function AdminDashboardClient({
                           <p className="mt-0.5 text-[11px] text-[#64748B] tabular-nums">
                             Avg lab score: {user.average_score}%
                           </p>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-4">
+                        {user.best_exam_score !== null ? (
+                          <div className="space-y-1">
+                            <p className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
+                              Best: {user.best_exam_score}%
+                            </p>
+                            {user.certificate_code ? (
+                              <Link
+                                href={`/verify/${encodeURIComponent(user.certificate_code)}`}
+                                className="inline-block font-mono text-[11px] font-medium text-[#1B3B8C] underline underline-offset-2 hover:text-[#152E6E]"
+                              >
+                                {user.certificate_code}
+                              </Link>
+                            ) : (
+                              <p className="text-[11px] text-[#64748B]">
+                                Not passed yet
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-[#94A3B8]">
+                            No attempts
+                          </span>
                         )}
                       </td>
 

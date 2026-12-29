@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
+  Award,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -12,6 +13,7 @@ import {
 } from "lucide-react";
 import { fetchCourseHubData } from "@/lib/course-data";
 import { CourseAccordion } from "@/components/CourseAccordion";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Networking Course",
@@ -101,6 +103,29 @@ async function CourseHubContent() {
 
   const initialOpenPhaseTitle = nextLesson?.phaseTitle;
   const totalHours = Math.round((data.totalEstimatedMinutes / 60) * 10) / 10;
+
+  let hasCertificate = false;
+  if (data.isSignedIn) {
+    try {
+      const supabase = await createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const { data: certRow } = await supabase
+          .from("exam_attempts")
+          .select("certificate_code")
+          .eq("user_id", user.id)
+          .eq("passed", true)
+          .not("certificate_code", "is", null)
+          .limit(1)
+          .maybeSingle();
+        hasCertificate = Boolean(certRow?.certificate_code);
+      }
+    } catch {
+      hasCertificate = false;
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -214,6 +239,45 @@ async function CourseHubContent() {
           passedLabIds={data.passedLabIds}
           initialOpenPhaseTitle={initialOpenPhaseTitle}
         />
+      </section>
+
+      {/* Capstone Final Exam & Certificate Card */}
+      <section className="mt-10 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-8">
+        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
+              <Award className="h-4 w-4" aria-hidden="true" />
+              Capstone Assessment
+            </span>
+            <h2 className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">
+              Capstone: Final Exam &amp; Official Certificate
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+              Ready to prove your skills across all 8 phases? Take the timed
+              30-question final exam (75% passing score) to unlock a printable,
+              publicly verifiable OrionCampus Certificate of Mastery.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/exam"
+              className="inline-flex items-center gap-2 rounded-md bg-[#1B3B8C] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
+            >
+              <span>{hasCertificate ? "Retake Final Exam" : "Take Final Exam"}</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            {hasCertificate && (
+              <Link
+                href="/certificate"
+                className="inline-flex items-center gap-2 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-5 py-2.5 text-sm font-medium text-[#15803D] transition-colors hover:bg-[#DCFCE7]"
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>View Certificate</span>
+              </Link>
+            )}
+          </div>
+        </div>
       </section>
     </div>
   );
