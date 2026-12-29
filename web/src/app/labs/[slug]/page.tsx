@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { ArrowLeft, BookOpen, Compass } from "lucide-react";
 import { fetchLabDetailData } from "@/lib/labs-data";
+import { resolveAnimationKey } from "@/lib/animation-map";
+import { VisualGuidePanel } from "@/components/labs/VisualGuidePanel";
 import { SubnettingWorkbench } from "@/components/labs/SubnettingWorkbench";
 import { PacketFlowSimulator } from "@/components/labs/PacketFlowSimulator";
 import { CliTerminalLab } from "@/components/labs/CliTerminalLab";
@@ -33,6 +35,21 @@ function LabWorkbenchLoading() {
   );
 }
 
+function buildLabGuidanceText(labType: string): string {
+  switch (labType) {
+    case "subnetting":
+      return "Start in the Visual Explorer to see how network and host bits shift as you slide the prefix length, then switch to the Graded Drill and score 80% or higher to pass.";
+    case "packet_flow":
+      return "Step through every stage of the live walkthrough to see what each header or handshake adds, then complete the short concept check below to save your score.";
+    case "cli_terminal":
+      return "Run each diagnostic command in the checklist inside the simulated console. Once all checks are complete, assemble the flag pattern from the evidence you found and verify it on the server.";
+    case "ctf":
+      return "Read the evidence table carefully, test your fix or root-cause diagnosis with the interactive checker, open progressive hints if you get stuck, and submit your flag for server-side verification.";
+    default:
+      return "Read each plain-English scenario carefully, choose the best step-by-step fix, review the explanation after every question, and score 80% or higher to pass.";
+  }
+}
+
 async function LabWorkbenchContent({
   params,
 }: {
@@ -48,6 +65,13 @@ async function LabWorkbenchContent({
   const { lab, isSignedIn } = data;
   const initialPassed = lab.attempt?.passed === true;
   const initialBestScore = lab.attempt?.score ?? 0;
+  const rawAnimType =
+    typeof lab.config.animation_type === "string"
+      ? lab.config.animation_type
+      : null;
+  const animationKey = resolveAnimationKey(lab.moduleNumber, rawAnimType);
+  const expandVisualByDefault =
+    lab.labType === "subnetting" || lab.labType === "packet_flow";
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -91,6 +115,29 @@ async function LabWorkbenchContent({
           </Link>
         )}
       </header>
+
+      <div className="mt-6 space-y-5">
+        <div className="flex items-start gap-3 rounded-xl border border-[#DBEAFE] bg-[#F1F5FD] p-4 sm:px-5">
+          <Compass
+            className="mt-0.5 h-5 w-5 shrink-0 text-[#1B3B8C]"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
+              Step-by-Step Lab Guidance
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-[#1E293B]">
+              {buildLabGuidanceText(lab.labType)}
+            </p>
+          </div>
+        </div>
+
+        <VisualGuidePanel
+          animationKey={animationKey}
+          heading="Visual Guide: Watch How It Works"
+          defaultOpen={expandVisualByDefault}
+        />
+      </div>
 
       <div className="mt-8">
         {lab.labType === "subnetting" && (

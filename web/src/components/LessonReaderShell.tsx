@@ -4,9 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock, FlaskConical } from "lucide-react";
 import type { LessonDetailData } from "@/lib/course-data";
+import { resolveAnimationKey } from "@/lib/animation-map";
 import { LessonSidebar } from "@/components/LessonSidebar";
 import { LessonMarkdown } from "@/components/LessonMarkdown";
 import { LessonCompletionBar } from "@/components/LessonCompletionBar";
+import { VisualGuidePanel } from "@/components/labs/VisualGuidePanel";
 
 interface LessonReaderShellProps {
   data: LessonDetailData;
@@ -85,6 +87,16 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
           {/* Main Reading Surface */}
           <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-9">
             <LessonMarkdown content={currentLesson.contentMarkdown} />
+          </div>
+
+          {/* Collapsible Interactive Visual Explainer */}
+          <div className="mt-6">
+            <VisualGuidePanel
+              animationKey={resolveAnimationKey(currentLesson.moduleNumber)}
+              heading="Interactive Visual Explainer"
+              description="Step through an animated diagram of this module's core concept in plain English."
+              defaultOpen={false}
+            />
           </div>
 
           {/* Key Takeaways Card */}
