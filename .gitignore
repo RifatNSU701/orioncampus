@@ -4,6 +4,8 @@ node_modules/
 out/
 dist/
 build/
+.open-next/
+.wrangler/
 .env
 .env*.local
 *.tsbuildinfo
