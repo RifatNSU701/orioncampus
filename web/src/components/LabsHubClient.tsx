@@ -15,6 +15,7 @@ import {
 import type { LabListItem, LabType } from "@/lib/labs-data";
 
 type FilterKey = "all" | "simulators" | "cli_ctf" | "quizzes";
+type SectorFilterKey = "all" | "networking" | "cybersecurity";
 type PhaseFilterKey = "all" | "phase_1_4" | "phase_5_6" | "phase_7_8";
 
 interface LabsHubClientProps {
@@ -48,69 +49,117 @@ function matchesTypeFilter(labType: LabType, filter: FilterKey): boolean {
 }
 
 function matchesPhaseFilter(
-  moduleNumber: number,
+  lab: LabListItem,
   phaseFilter: PhaseFilterKey
 ): boolean {
   if (phaseFilter === "all") return true;
+  if (lab.sectorSlug === "cybersecurity") {
+    if (phaseFilter === "phase_1_4") {
+      return lab.moduleNumber >= 1 && lab.moduleNumber <= 16;
+    }
+    return false;
+  }
   if (phaseFilter === "phase_1_4") {
-    return moduleNumber >= 1 && moduleNumber <= 12;
+    return lab.moduleNumber >= 1 && lab.moduleNumber <= 12;
   }
   if (phaseFilter === "phase_5_6") {
-    return moduleNumber >= 13 && moduleNumber <= 16;
+    return lab.moduleNumber >= 13 && lab.moduleNumber <= 16;
   }
-  return moduleNumber >= 17 && moduleNumber <= 23;
+  return lab.moduleNumber >= 17 && lab.moduleNumber <= 23;
 }
 
 export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
+  const [sectorFilter, setSectorFilter] = useState<SectorFilterKey>("all");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [phaseFilter, setPhaseFilter] = useState<PhaseFilterKey>("all");
 
   const sortedLabs = useMemo(
     () =>
-      [...labs].sort(
-        (a, b) => a.moduleNumber - b.moduleNumber || a.title.localeCompare(b.title)
-      ),
+      [...labs].sort((a, b) => {
+        if (a.sectorSlug !== b.sectorSlug) {
+          if (a.sectorSlug === "networking") return -1;
+          if (b.sectorSlug === "networking") return 1;
+          return a.sectorSlug.localeCompare(b.sectorSlug);
+        }
+        return a.moduleNumber - b.moduleNumber || a.title.localeCompare(b.title);
+      }),
     [labs]
   );
 
-  const phaseOptions: Array<{
-    key: PhaseFilterKey;
+  const sectorOptions: Array<{
+    key: SectorFilterKey;
     label: string;
     count: number;
   }> = useMemo(
     () => [
-      { key: "all", label: "All Phases", count: sortedLabs.length },
+      { key: "all", label: "All", count: sortedLabs.length },
       {
-        key: "phase_1_4",
-        label: "Phase 1–4 (Core)",
-        count: sortedLabs.filter((l) =>
-          matchesPhaseFilter(l.moduleNumber, "phase_1_4")
-        ).length,
+        key: "networking",
+        label: "Networking",
+        count: sortedLabs.filter((l) => l.sectorSlug === "networking").length,
       },
       {
-        key: "phase_5_6",
-        label: "Phase 5–6 (Security & Automation)",
-        count: sortedLabs.filter((l) =>
-          matchesPhaseFilter(l.moduleNumber, "phase_5_6")
-        ).length,
-      },
-      {
-        key: "phase_7_8",
-        label: "Phase 7–8 (MikroTik & Cloud)",
-        count: sortedLabs.filter((l) =>
-          matchesPhaseFilter(l.moduleNumber, "phase_7_8")
-        ).length,
+        key: "cybersecurity",
+        label: "Cybersecurity",
+        count: sortedLabs.filter((l) => l.sectorSlug === "cybersecurity")
+          .length,
       },
     ],
     [sortedLabs]
   );
 
+  const sectorScopedLabs = useMemo(() => {
+    if (sectorFilter === "all") return sortedLabs;
+    return sortedLabs.filter((lab) => lab.sectorSlug === sectorFilter);
+  }, [sortedLabs, sectorFilter]);
+
+  const phaseOptions: Array<{
+    key: PhaseFilterKey;
+    label: string;
+    count: number;
+  }> = useMemo(() => {
+    if (sectorFilter === "cybersecurity") {
+      return [
+        { key: "all", label: "All Phases", count: sectorScopedLabs.length },
+        {
+          key: "phase_1_4",
+          label: "Phase 1–4 (Class 1)",
+          count: sectorScopedLabs.filter((l) =>
+            matchesPhaseFilter(l, "phase_1_4")
+          ).length,
+        },
+      ];
+    }
+    return [
+      { key: "all", label: "All Phases", count: sectorScopedLabs.length },
+      {
+        key: "phase_1_4",
+        label: "Phase 1–4 (Core)",
+        count: sectorScopedLabs.filter((l) =>
+          matchesPhaseFilter(l, "phase_1_4")
+        ).length,
+      },
+      {
+        key: "phase_5_6",
+        label: "Phase 5–6 (Security & Automation)",
+        count: sectorScopedLabs.filter((l) =>
+          matchesPhaseFilter(l, "phase_5_6")
+        ).length,
+      },
+      {
+        key: "phase_7_8",
+        label: "Phase 7–8 (MikroTik & Cloud)",
+        count: sectorScopedLabs.filter((l) =>
+          matchesPhaseFilter(l, "phase_7_8")
+        ).length,
+      },
+    ];
+  }, [sectorFilter, sectorScopedLabs]);
+
   const phaseScopedLabs = useMemo(
     () =>
-      sortedLabs.filter((lab) =>
-        matchesPhaseFilter(lab.moduleNumber, phaseFilter)
-      ),
-    [sortedLabs, phaseFilter]
+      sectorScopedLabs.filter((lab) => matchesPhaseFilter(lab, phaseFilter)),
+    [sectorScopedLabs, phaseFilter]
   );
 
   const filterOptions: Array<{ key: FilterKey; label: string; count: number }> =
@@ -150,42 +199,95 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
 
   return (
     <div className="space-y-6">
-      {/* Phase Filter Bar */}
-      <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
-              Filter by Phase
-            </p>
-            <div
-              className="flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="Filter labs by course phase"
-            >
-              {phaseOptions.map((opt) => {
-                const isActive = phaseFilter === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => setPhaseFilter(opt.key)}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+      {/* Sector, Phase & Lab Type Filters */}
+      <div className="space-y-4 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:p-5">
+        <div className="border-b border-[#E2E8F0] pb-4">
+          <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+            Filter by Sector
+          </p>
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Filter labs by sector"
+          >
+            {sectorOptions.map((opt) => {
+              const isActive = sectorFilter === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => {
+                    setSectorFilter(opt.key);
+                    setPhaseFilter("all");
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    isActive
+                      ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                      : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40 hover:bg-[#FAF9F6]"
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                       isActive
-                        ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
-                        : "border-[#E2E8F0] bg-[#FAF9F6] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
+                        ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
+                        : "bg-[#F1F5F9] text-[#475569]"
                     }`}
                   >
-                    <span>{opt.label}</span>
-                    <span className="font-mono text-[11px] opacity-80 tabular-nums">
-                      ({opt.count})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {opt.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="border-t border-[#E2E8F0] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          {sectorFilter !== "all" ? (
+            <div>
+              <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+                Filter by Phase
+              </p>
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Filter labs by course phase"
+              >
+                {phaseOptions.map((opt) => {
+                  const isActive = phaseFilter === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setPhaseFilter(opt.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        isActive
+                          ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                          : "border-[#E2E8F0] bg-[#FAF9F6] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                        ({opt.count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-[#64748B]">
+              Select Networking or Cybersecurity above to filter by phase.
+            </p>
+          )}
+
+          <div
+            className={
+              sectorFilter !== "all"
+                ? "border-t border-[#E2E8F0] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
+                : ""
+            }
+          >
             <p className="mb-2 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
               Filter by Lab Type
             </p>
@@ -229,12 +331,12 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
       <div className="flex items-center justify-between text-xs text-[#64748B]">
         <span className="tabular-nums">
           Showing {visibleLabs.length} of {sortedLabs.length} practice labs
-          (ordered Module 01 to {String(Math.max(...sortedLabs.map((l) => l.moduleNumber), 0)).padStart(2, "0")})
         </span>
-        {(phaseFilter !== "all" || filter !== "all") && (
+        {(sectorFilter !== "all" || phaseFilter !== "all" || filter !== "all") && (
           <button
             type="button"
             onClick={() => {
+              setSectorFilter("all");
               setPhaseFilter("all");
               setFilter("all");
             }}
@@ -271,6 +373,15 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                            lab.sectorSlug === "cybersecurity"
+                              ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                              : "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                          }`}
+                        >
+                          {lab.sectorTitle}
+                        </span>
                         <span className="rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1B3B8C] tabular-nums">
                           {moduleBadge}
                         </span>

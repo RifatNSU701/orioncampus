@@ -26,6 +26,10 @@ export interface LabListItem {
   moduleNumber: number;
   moduleTitle: string;
   phaseTitle: string;
+  courseSlug: string;
+  courseTitle: string;
+  sectorSlug: string;
+  sectorTitle: string;
   lessonSlug: string | null;
   attempt: LabAttemptSummary | null;
 }
@@ -50,9 +54,28 @@ export interface LabDetailData {
 
 interface RawModuleRow {
   id: string;
+  course_id: string;
   module_number: number;
   title: string;
   phase_title: string;
+  courses:
+    | {
+        slug: string;
+        title: string;
+        sectors:
+          | { slug: string; title: string; display_order?: number }
+          | Array<{ slug: string; title: string; display_order?: number }>
+          | null;
+      }
+    | Array<{
+        slug: string;
+        title: string;
+        sectors:
+          | { slug: string; title: string; display_order?: number }
+          | Array<{ slug: string; title: string; display_order?: number }>
+          | null;
+      }>
+    | null;
 }
 
 export async function fetchLabsHubData(): Promise<LabsHubData> {
@@ -118,7 +141,9 @@ export async function fetchLabsHubData(): Promise<LabsHubData> {
     const [modulesRes, lessonsRes, attemptsRes] = await Promise.all([
       supabase
         .from("modules")
-        .select("id, module_number, title, phase_title")
+        .select(
+          "id, course_id, module_number, title, phase_title, courses(slug, title, sectors(slug, title, display_order))"
+        )
         .in("id", moduleIds),
       supabase
         .from("lessons")
@@ -171,6 +196,12 @@ export async function fetchLabsHubData(): Promise<LabsHubData> {
     const labs: LabListItem[] = rawLabs
       .map((row) => {
         const mod = moduleMap.get(row.module_id);
+        const courseObj = Array.isArray(mod?.courses)
+          ? mod?.courses[0]
+          : mod?.courses;
+        const sectorObj = Array.isArray(courseObj?.sectors)
+          ? courseObj?.sectors[0]
+          : courseObj?.sectors;
         return {
           id: row.id,
           slug: row.slug,
@@ -183,13 +214,25 @@ export async function fetchLabsHubData(): Promise<LabsHubData> {
               : {},
           moduleId: row.module_id,
           moduleNumber: mod?.module_number ?? 0,
-          moduleTitle: mod?.title ?? "Networking Module",
-          phaseTitle: mod?.phase_title ?? "Networking Course",
+          moduleTitle: mod?.title ?? "Course Module",
+          phaseTitle: mod?.phase_title ?? "OrionCampus Course",
+          courseSlug: courseObj?.slug ?? "complete-networking-mastery",
+          courseTitle:
+            courseObj?.title ?? "Complete Networking Mastery: Zero to Advanced",
+          sectorSlug: sectorObj?.slug ?? "networking",
+          sectorTitle: sectorObj?.title ?? "Networking",
           lessonSlug: lessonSlugByModule.get(row.module_id) ?? null,
           attempt: attemptByLab.get(row.id) ?? null,
         };
       })
-      .sort((a, b) => a.moduleNumber - b.moduleNumber || a.title.localeCompare(b.title));
+      .sort((a, b) => {
+        if (a.sectorSlug !== b.sectorSlug) {
+          if (a.sectorSlug === "networking") return -1;
+          if (b.sectorSlug === "networking") return 1;
+          return a.sectorSlug.localeCompare(b.sectorSlug);
+        }
+        return a.moduleNumber - b.moduleNumber || a.title.localeCompare(b.title);
+      });
 
     return {
       configured: true,

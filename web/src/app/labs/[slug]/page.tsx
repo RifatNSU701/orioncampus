@@ -14,7 +14,8 @@ import { ScenarioQuizLab } from "@/components/labs/ScenarioQuizLab";
 
 export const metadata: Metadata = {
   title: "Practice Lab",
-  description: "Hands-on Networking practice workbench on OrionCampus.",
+  description:
+    "Hands-on Networking and Cybersecurity practice workbench on OrionCampus.",
 };
 
 function LabWorkbenchLoading() {
@@ -73,6 +74,9 @@ async function LabWorkbenchContent({
   const expandVisualByDefault =
     lab.labType === "subnetting" || lab.labType === "packet_flow";
 
+  const showVisualGuide =
+    lab.sectorSlug === "networking" || Boolean(rawAnimType);
+
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
       <nav
@@ -86,6 +90,8 @@ async function LabWorkbenchContent({
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Practice Labs</span>
         </Link>
+        <span aria-hidden="true">/</span>
+        <span>{lab.sectorTitle}</span>
         <span aria-hidden="true">/</span>
         <span className="font-mono text-[#334155]">
           Module {lab.moduleNumber}
@@ -132,11 +138,13 @@ async function LabWorkbenchContent({
           </div>
         </div>
 
-        <VisualGuidePanel
-          animationKey={animationKey}
-          heading="Visual Guide: Watch How It Works"
-          defaultOpen={expandVisualByDefault}
-        />
+        {showVisualGuide && (
+          <VisualGuidePanel
+            animationKey={animationKey}
+            heading="Visual Guide: Watch How It Works"
+            defaultOpen={expandVisualByDefault}
+          />
+        )}
       </div>
 
       <div className="mt-8">

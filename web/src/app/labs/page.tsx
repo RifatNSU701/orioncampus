@@ -68,12 +68,13 @@ async function LabsHubContent() {
           Practice Arena
         </p>
         <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-          Interactive Networking Labs
+          Interactive Practice Labs
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#475569]">
-          Practice subnetting, trace how packets move, run guided command-line
-          checks, solve beginner firewall challenges, and test your readiness
-          with plain-English quizzes.
+          Hands-on Networking and Cybersecurity workbenches: practice
+          subnetting, packet forensics, Linux and Windows audit consoles,
+          server-verified security challenges, and plain-English scenario
+          quizzes.
         </p>
       </header>
 
