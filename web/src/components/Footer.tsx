@@ -52,6 +52,14 @@ export function Footer() {
                 </li>
                 <li>
                   <Link
+                    href="/interview-prep"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    Interview Prep
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/exam"
                     className="transition-colors hover:text-[#1B3B8C]"
                   >
@@ -66,6 +74,14 @@ export function Footer() {
                 Account
               </h2>
               <ul className="mt-4 space-y-2.5 text-sm text-[#475569]">
+                <li>
+                  <Link
+                    href="/dashboard"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    Student Dashboard
+                  </Link>
+                </li>
                 <li>
                   <Link
                     href="/auth/login"

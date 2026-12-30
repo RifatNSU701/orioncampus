@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
+  FlaskConical,
+  Library,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -22,6 +25,11 @@ import type {
   AdminUserRow,
 } from "@/lib/admin-data";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { AdminLessonsCms } from "@/components/admin/AdminLessonsCms";
+import { AdminTopicsCms } from "@/components/admin/AdminTopicsCms";
+import { AdminLabsCms } from "@/components/admin/AdminLabsCms";
+
+type AdminTabKey = "users" | "lessons" | "topics" | "labs";
 
 type FilterKey = "all" | "active" | "completed" | "suspended";
 
@@ -54,6 +62,15 @@ const ACTION_LABELS: Record<string, string> = {
   mark_completed: "Marked course complete",
   revoke_completed: "Revoked completion",
   delete_user: "Deleted account",
+  cms_create_lesson: "Created lesson",
+  cms_update_lesson: "Updated lesson",
+  cms_delete_lesson: "Deleted lesson",
+  cms_create_topic: "Created topic",
+  cms_update_topic: "Updated topic",
+  cms_delete_topic: "Deleted topic",
+  cms_create_lab: "Created lab",
+  cms_update_lab: "Updated lab",
+  cms_delete_lab: "Deleted lab",
 };
 
 const ACTION_SUCCESS_MESSAGES: Record<AdminAction, string> = {
@@ -84,6 +101,7 @@ export function AdminDashboardClient({
   currentAdmin,
 }: AdminDashboardClientProps) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AdminTabKey>("users");
   const [data, setData] = useState<AdminDashboardPayload>(initialData);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
@@ -349,6 +367,62 @@ export function AdminDashboardClient({
         </div>
       )}
 
+      {/* 4-Tab Institutional Console Navigation */}
+      <div
+        role="tablist"
+        aria-label="Admin console sections"
+        className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-2"
+      >
+        {(
+          [
+            { key: "users", label: "Users & Progress", icon: Users },
+            { key: "lessons", label: "Lessons CMS", icon: BookOpen },
+            { key: "topics", label: "Topic Library CMS", icon: Library },
+            { key: "labs", label: "Labs & Challenges CMS", icon: FlaskConical },
+          ] as Array<{ key: AdminTabKey; label: string; icon: typeof Users }>
+        ).map((tab) => {
+          const Icon = tab.icon;
+          const selected = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setActiveTab(tab.key)}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                selected
+                  ? "bg-[#1B3B8C] text-[#FFFFFF]"
+                  : "text-[#475569] hover:bg-[#FAF9F6] hover:text-[#0F172A]"
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === "lessons" && (
+        <div className="mt-6">
+          <AdminLessonsCms onMutated={() => void refreshDashboard(false)} />
+        </div>
+      )}
+
+      {activeTab === "topics" && (
+        <div className="mt-6">
+          <AdminTopicsCms onMutated={() => void refreshDashboard(false)} />
+        </div>
+      )}
+
+      {activeTab === "labs" && (
+        <div className="mt-6">
+          <AdminLabsCms onMutated={() => void refreshDashboard(false)} />
+        </div>
+      )}
+
+      {activeTab === "users" && (
+        <>
       {/* KPI Cards */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((card) => {
@@ -732,6 +806,13 @@ export function AdminDashboardClient({
                     typeof log.details.reason === "string" &&
                     log.details.reason.trim().length > 0
                       ? log.details.reason.trim()
+                      : typeof log.details.slug === "string"
+                        ? log.details.slug
+                        : null;
+                  const cmsTarget =
+                    typeof log.details.title === "string" &&
+                    log.details.title.trim().length > 0
+                      ? log.details.title.trim()
                       : null;
 
                   return (
@@ -740,7 +821,7 @@ export function AdminDashboardClient({
                         {ACTION_LABELS[log.action] ?? log.action}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-[#334155]">
-                        {log.target_label}
+                        {log.target_user_id ? log.target_label : cmsTarget || log.target_label}
                       </td>
                       <td className="px-4 py-3.5 text-xs text-[#475569]">
                         {log.admin_label}
@@ -762,6 +843,8 @@ export function AdminDashboardClient({
           </table>
         </div>
       </div>
+        </>
+      )}
 
       {/* Confirmation Dialog */}
       {pendingConfirm && (

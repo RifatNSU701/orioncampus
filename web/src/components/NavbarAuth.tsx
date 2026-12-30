@@ -151,7 +151,11 @@ export function NavbarAuth({
     if (variant === "mobile") {
       return (
         <div className="mt-3 flex flex-col gap-3 border-t border-[#E2E8F0] pt-3">
-          <div className="flex items-center gap-3 px-2 py-1">
+          <Link
+            href="/dashboard"
+            onClick={onNavigate}
+            className="flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-[#FAF9F6]"
+          >
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] text-xs font-semibold text-[#1B3B8C]">
               {initials}
             </span>
@@ -159,9 +163,11 @@ export function NavbarAuth({
               <p className="truncate text-sm font-medium text-[#0F172A]">
                 {displayName}
               </p>
-              <p className="truncate text-xs text-[#475569]">{user.email}</p>
+              <p className="truncate text-xs text-[#1B3B8C]">
+                Open Dashboard
+              </p>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={handleSignOut}
@@ -177,17 +183,18 @@ export function NavbarAuth({
 
     return (
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2.5">
-          <span
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] text-xs font-semibold text-[#1B3B8C]"
-            title={user.email}
-          >
+        <Link
+          href="/dashboard"
+          title="Open Student Dashboard"
+          className="flex items-center gap-2.5 rounded-full border border-transparent px-1.5 py-1 pr-2.5 transition-colors hover:border-[#E2E8F0] hover:bg-[#FAF9F6]"
+        >
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] text-xs font-semibold text-[#1B3B8C]">
             {initials}
           </span>
           <span className="max-w-[140px] truncate text-sm font-medium text-[#0F172A]">
             {displayName}
           </span>
-        </div>
+        </Link>
         <button
           type="button"
           onClick={handleSignOut}

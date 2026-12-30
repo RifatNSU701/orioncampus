@@ -2,14 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 function sanitizeNextPath(rawNext: string | null): string {
-  if (!rawNext) return "/course";
+  if (!rawNext) return "/dashboard";
   const trimmed = rawNext.trim();
   if (
     !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
     trimmed.includes("\\")
   ) {
-    return "/course";
+    return "/dashboard";
   }
   return trimmed;
 }

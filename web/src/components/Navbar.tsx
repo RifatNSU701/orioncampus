@@ -11,6 +11,7 @@ const navItems = [
   { href: "/course", label: "Course" },
   { href: "/topics", label: "Topic Library" },
   { href: "/labs", label: "Practice Labs" },
+  { href: "/interview-prep", label: "Interview Prep" },
   { href: "/exam", label: "Final Exam" },
 ];
 

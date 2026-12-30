@@ -9,14 +9,14 @@ import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 function sanitizeNextPath(rawNext: string | null): string {
-  if (!rawNext) return "/course";
+  if (!rawNext) return "/dashboard";
   const trimmed = rawNext.trim();
   if (
     !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
     trimmed.includes("\\")
   ) {
-    return "/course";
+    return "/dashboard";
   }
   return trimmed;
 }
@@ -161,7 +161,7 @@ function LoginFormContent() {
       <div className="mt-6">
         <GoogleAuthButton
           label="Continue with Google"
-          nextPath={nextPath === "/course" ? undefined : nextPath}
+          nextPath={nextPath === "/dashboard" ? undefined : nextPath}
           onError={(msg) => setError(msg)}
           disabled={loading}
         />
