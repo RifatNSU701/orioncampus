@@ -29,10 +29,14 @@ export async function GET() {
   }
 
   const supabaseAdmin = createAdminClient();
-  const [modulesRes, lessonsRes] = await Promise.all([
+  const [coursesRes, primaryModulesRes, lessonsRes] = await Promise.all([
+    supabaseAdmin
+      .from("courses")
+      .select("id, slug, title")
+      .order("title", { ascending: true }),
     supabaseAdmin
       .from("modules")
-      .select("id, module_number, title, phase_title")
+      .select("id, course_id, year_number, module_number, title, phase_title")
       .order("module_number", { ascending: true }),
     supabaseAdmin
       .from("lessons")
@@ -41,12 +45,48 @@ export async function GET() {
       ),
   ]);
 
-  if (modulesRes.error) {
+  if (coursesRes.error) {
     return NextResponse.json(
-      { error: `Failed to load modules: ${modulesRes.error.message}` },
+      { error: `Failed to load courses: ${coursesRes.error.message}` },
       { status: 500 }
     );
   }
+
+  let rawModules: Array<{
+    id: string;
+    course_id: string;
+    year_number?: number | null;
+    module_number: number;
+    title: string;
+    phase_title: string;
+  }> = [];
+
+  if (primaryModulesRes.error) {
+    if (
+      primaryModulesRes.error.code === "42703" ||
+      primaryModulesRes.error.message.includes("year_number")
+    ) {
+      const fallbackRes = await supabaseAdmin
+        .from("modules")
+        .select("id, course_id, module_number, title, phase_title")
+        .order("module_number", { ascending: true });
+      if (fallbackRes.error) {
+        return NextResponse.json(
+          { error: `Failed to load modules: ${fallbackRes.error.message}` },
+          { status: 500 }
+        );
+      }
+      rawModules = fallbackRes.data ?? [];
+    } else {
+      return NextResponse.json(
+        { error: `Failed to load modules: ${primaryModulesRes.error.message}` },
+        { status: 500 }
+      );
+    }
+  } else {
+    rawModules = primaryModulesRes.data ?? [];
+  }
+
   if (lessonsRes.error) {
     return NextResponse.json(
       { error: `Failed to load lessons: ${lessonsRes.error.message}` },
@@ -54,10 +94,48 @@ export async function GET() {
     );
   }
 
-  const moduleNumberById = new Map<string, number>();
-  for (const mod of modulesRes.data ?? []) {
-    moduleNumberById.set(mod.id, mod.module_number);
-  }
+  const courses = (coursesRes.data ?? []).sort((a, b) => {
+    if (a.slug === "complete-networking-mastery") return -1;
+    if (b.slug === "complete-networking-mastery") return 1;
+    if (a.slug === "complete-cybersecurity-mastery") return -1;
+    if (b.slug === "complete-cybersecurity-mastery") return 1;
+    return a.title.localeCompare(b.title);
+  });
+  const courseRank = new Map<string, number>();
+  const courseMap = new Map<string, { slug: string; title: string }>();
+  courses.forEach((course, idx) => {
+    courseRank.set(course.id, idx);
+    courseMap.set(course.id, { slug: course.slug, title: course.title });
+  });
+
+  const modules = rawModules
+    .map((mod) => {
+      const c = courseMap.get(mod.course_id);
+      return {
+        id: mod.id,
+        course_id: mod.course_id,
+        course_slug: c?.slug ?? "",
+        course_title: c?.title ?? "Course",
+        year_number:
+          typeof mod.year_number === "number" && mod.year_number >= 1
+            ? mod.year_number
+            : 1,
+        module_number: mod.module_number,
+        title: mod.title,
+        phase_title: mod.phase_title,
+      };
+    })
+    .sort((a, b) => {
+      const rankA = courseRank.get(a.course_id) ?? 99;
+      const rankB = courseRank.get(b.course_id) ?? 99;
+      if (rankA !== rankB) return rankA - rankB;
+      return a.module_number - b.module_number;
+    });
+
+  const moduleSortIndex = new Map<string, number>();
+  modules.forEach((mod, idx) => {
+    moduleSortIndex.set(mod.id, idx);
+  });
 
   const lessons = (lessonsRes.data ?? [])
     .map((lesson) => ({
@@ -65,14 +143,15 @@ export async function GET() {
       key_takeaways: normalizeTakeaways(lesson.key_takeaways),
     }))
     .sort((a, b) => {
-      const modA = moduleNumberById.get(a.module_id) ?? 999;
-      const modB = moduleNumberById.get(b.module_id) ?? 999;
-      if (modA !== modB) return modA - modB;
+      const idxA = moduleSortIndex.get(a.module_id) ?? 9999;
+      const idxB = moduleSortIndex.get(b.module_id) ?? 9999;
+      if (idxA !== idxB) return idxA - idxB;
       return (a.order_index ?? 1) - (b.order_index ?? 1);
     });
 
   return NextResponse.json({
-    modules: modulesRes.data ?? [],
+    courses,
+    modules,
     lessons,
   });
 }

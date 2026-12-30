@@ -36,6 +36,14 @@ export function Footer() {
                 </li>
                 <li>
                   <Link
+                    href="/course?track=cybersecurity"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    Cybersecurity Course
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/topics"
                     className="transition-colors hover:text-[#1B3B8C]"
                   >
@@ -122,7 +130,14 @@ export function Footer() {
                     Networking
                   </Link>
                 </li>
-                <li className="text-[#64748B]">Cybersecurity (Soon)</li>
+                <li>
+                  <Link
+                    href="/course?track=cybersecurity"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    Cybersecurity
+                  </Link>
+                </li>
                 <li className="text-[#64748B]">Sciences (Roadmap)</li>
               </ul>
             </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock, FlaskConical } from "lucide-react";
+import { CYBERSECURITY_COURSE_SLUG } from "@/lib/course-constants";
 import type { LessonDetailData } from "@/lib/course-data";
 import { resolveAnimationKey } from "@/lib/animation-map";
 import { LessonSidebar } from "@/components/LessonSidebar";
@@ -30,6 +31,11 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
 
   const { currentLesson } = data;
   const isCurrentCompleted = completedIds.includes(currentLesson.id);
+  const isCyber = data.course?.slug === CYBERSECURITY_COURSE_SLUG;
+  const courseHref = isCyber ? "/course?track=cybersecurity" : "/course";
+  const courseLabel = isCyber ? "Cybersecurity Course" : "Networking Course";
+  const courseTitle =
+    data.course?.title ?? "Complete Networking Mastery: Zero to Advanced";
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -39,6 +45,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
           currentSlug={currentLesson.slug}
           completedLessonIds={completedIds}
           totalLessons={data.totalLessons}
+          courseHref={courseHref}
         />
 
         <article className="min-w-0 flex-1">
@@ -48,11 +55,17 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
             className="flex flex-wrap items-center gap-1.5 text-xs text-[#64748B]"
           >
             <Link
-              href="/course"
+              href={courseHref}
               className="font-medium text-[#1B3B8C] hover:text-[#152E6E]"
             >
-              Networking Course
+              {courseLabel}
             </Link>
+            {isCyber && (
+              <>
+                <span aria-hidden="true">/</span>
+                <span>Year {currentLesson.yearNumber}</span>
+              </>
+            )}
             <span aria-hidden="true">/</span>
             <span>{currentLesson.phaseTitle}</span>
             <span aria-hidden="true">/</span>
@@ -64,6 +77,11 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
           {/* Header */}
           <header className="mt-4 border-b border-[#E2E8F0] pb-6">
             <div className="flex flex-wrap items-center gap-2.5">
+              {isCyber && (
+                <span className="inline-flex items-center rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 font-mono text-xs font-medium text-[#1B3B8C]">
+                  Year {currentLesson.yearNumber}
+                </span>
+              )}
               <span className="inline-flex items-center rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-xs font-medium text-[#1B3B8C]">
                 Module {String(currentLesson.moduleNumber).padStart(2, "0")}
               </span>
@@ -89,15 +107,17 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
             <LessonMarkdown content={currentLesson.contentMarkdown} />
           </div>
 
-          {/* Collapsible Interactive Visual Explainer */}
-          <div className="mt-6">
-            <VisualGuidePanel
-              animationKey={resolveAnimationKey(currentLesson.moduleNumber)}
-              heading="Interactive Visual Explainer"
-              description="Step through an animated diagram of this module's core concept in plain English."
-              defaultOpen={false}
-            />
-          </div>
+          {/* Collapsible Interactive Visual Explainer (Networking visual engine) */}
+          {!isCyber && (
+            <div className="mt-6">
+              <VisualGuidePanel
+                animationKey={resolveAnimationKey(currentLesson.moduleNumber)}
+                heading="Interactive Visual Explainer"
+                description="Step through an animated diagram of this module's core concept in plain English."
+                defaultOpen={false}
+              />
+            </div>
+          )}
 
           {/* Key Takeaways Card */}
           {currentLesson.keyTakeaways.length > 0 && (
@@ -154,6 +174,8 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
           <LessonCompletionBar
             lessonId={currentLesson.id}
             lessonSlug={currentLesson.slug}
+            courseHref={courseHref}
+            courseTitle={courseTitle}
             isSignedIn={data.isSignedIn}
             isCompleted={isCurrentCompleted}
             previousLesson={data.previousLesson}

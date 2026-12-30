@@ -10,6 +10,7 @@ interface LessonSidebarProps {
   currentSlug: string;
   completedLessonIds: string[];
   totalLessons: number;
+  courseHref?: string;
 }
 
 export function LessonSidebar({
@@ -17,6 +18,7 @@ export function LessonSidebar({
   currentSlug,
   completedLessonIds,
   totalLessons,
+  courseHref = "/course",
 }: LessonSidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const completedSet = new Set(completedLessonIds);
@@ -29,7 +31,7 @@ export function LessonSidebar({
       <div className="border-b border-[#E2E8F0] pb-4">
         <div className="flex items-center justify-between text-xs font-medium">
           <Link
-            href="/course"
+            href={courseHref}
             className="text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
           >
             &larr; Course Overview

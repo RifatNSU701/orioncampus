@@ -15,11 +15,27 @@ import {
 } from "lucide-react";
 import { LessonMarkdown } from "@/components/LessonMarkdown";
 
+interface CmsCourse {
+  id: string;
+  slug: string;
+  title: string;
+}
+
 interface CmsModule {
   id: string;
+  course_id?: string;
+  course_slug?: string;
+  course_title?: string;
+  year_number?: number;
   module_number: number;
   title: string;
   phase_title: string;
+}
+
+function getCourseBadge(courseSlug?: string): string {
+  if (courseSlug === "complete-cybersecurity-mastery") return "CYB";
+  if (courseSlug === "complete-networking-mastery") return "NET";
+  return "CRS";
 }
 
 interface CmsLesson {
@@ -45,6 +61,7 @@ export function AdminLessonsCms({
 }: {
   onMutated?: () => void;
 }) {
+  const [courses, setCourses] = useState<CmsCourse[]>([]);
   const [modules, setModules] = useState<CmsModule[]>([]);
   const [lessons, setLessons] = useState<CmsLesson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,6 +72,7 @@ export function AdminLessonsCms({
   } | null>(null);
 
   const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("all");
   const [moduleFilter, setModuleFilter] = useState("all");
 
   // Editor modal state
@@ -81,6 +99,7 @@ export function AdminLessonsCms({
       try {
         const res = await fetch("/api/admin/cms/lessons", { cache: "no-store" });
         const payload = (await res.json()) as {
+          courses?: CmsCourse[];
           modules?: CmsModule[];
           lessons?: CmsLesson[];
           error?: string;
@@ -90,6 +109,7 @@ export function AdminLessonsCms({
           setLoadError(payload.error || "Could not load lessons.");
           return;
         }
+        setCourses(payload.courses ?? []);
         setModules(payload.modules ?? []);
         setLessons(payload.lessons ?? []);
       } catch {
@@ -109,11 +129,13 @@ export function AdminLessonsCms({
   async function reloadLessons() {
     const res = await fetch("/api/admin/cms/lessons", { cache: "no-store" });
     const payload = (await res.json()) as {
+      courses?: CmsCourse[];
       modules?: CmsModule[];
       lessons?: CmsLesson[];
       error?: string;
     };
     if (res.ok) {
+      setCourses(payload.courses ?? []);
       setModules(payload.modules ?? []);
       setLessons(payload.lessons ?? []);
     }
@@ -125,19 +147,29 @@ export function AdminLessonsCms({
     return map;
   }, [modules]);
 
+  const modulesForCourseFilter = useMemo(() => {
+    if (courseFilter === "all") return modules;
+    return modules.filter((mod) => mod.course_id === courseFilter);
+  }, [modules, courseFilter]);
+
   const filteredLessons = useMemo(() => {
     const q = search.trim().toLowerCase();
     return lessons.filter((lesson) => {
+      const mod = moduleMap.get(lesson.module_id);
+      if (courseFilter !== "all" && mod?.course_id !== courseFilter) {
+        return false;
+      }
       if (moduleFilter !== "all" && lesson.module_id !== moduleFilter) {
         return false;
       }
       if (!q) return true;
       return (
         lesson.title.toLowerCase().includes(q) ||
-        lesson.slug.toLowerCase().includes(q)
+        lesson.slug.toLowerCase().includes(q) ||
+        (mod?.title.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [lessons, search, moduleFilter]);
+  }, [lessons, search, courseFilter, moduleFilter, moduleMap]);
 
   function openCreate() {
     setEditingId(null);
@@ -330,16 +362,45 @@ export function AdminLessonsCms({
               />
             </div>
 
+            {courses.length > 1 && (
+              <select
+                value={courseFilter}
+                onChange={(e) => {
+                  setCourseFilter(e.target.value);
+                  setModuleFilter("all");
+                }}
+                aria-label="Filter by course"
+                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+              >
+                <option value="all">All Courses ({lessons.length})</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>
+                    {course.slug === "complete-cybersecurity-mastery"
+                      ? "Cybersecurity"
+                      : course.slug === "complete-networking-mastery"
+                        ? "Networking"
+                        : course.title}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <select
               value={moduleFilter}
               onChange={(e) => setModuleFilter(e.target.value)}
               aria-label="Filter by module"
-              className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+              className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A] sm:max-w-xs"
             >
-              <option value="all">All Modules ({lessons.length})</option>
-              {modules.map((mod) => (
+              <option value="all">
+                All Modules ({modulesForCourseFilter.length})
+              </option>
+              {modulesForCourseFilter.map((mod) => (
                 <option key={mod.id} value={mod.id}>
-                  M{String(mod.module_number).padStart(2, "0")}: {mod.title}
+                  [{getCourseBadge(mod.course_slug)}
+                  {mod.course_slug === "complete-cybersecurity-mastery"
+                    ? ` Y${mod.year_number ?? 1}`
+                    : ""}
+                  ] M{String(mod.module_number).padStart(2, "0")}: {mod.title}
                 </option>
               ))}
             </select>
@@ -381,10 +442,32 @@ export function AdminLessonsCms({
                   const mod = moduleMap.get(lesson.module_id);
                   return (
                     <tr key={lesson.id} className="hover:bg-[#FAF9F6]/60">
-                      <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#1B3B8C]">
-                        {mod
-                          ? `M${String(mod.module_number).padStart(2, "0")}`
-                          : "--"}
+                      <td className="px-5 py-3.5 font-mono text-xs font-semibold whitespace-nowrap text-[#1B3B8C]">
+                        {mod ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                mod.course_slug ===
+                                "complete-cybersecurity-mastery"
+                                  ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                                  : "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                              }`}
+                            >
+                              {getCourseBadge(mod.course_slug)}
+                            </span>
+                            {mod.course_slug ===
+                              "complete-cybersecurity-mastery" && (
+                              <span className="text-[10px] text-[#64748B]">
+                                Y{mod.year_number ?? 1}
+                              </span>
+                            )}
+                            <span>
+                              M{String(mod.module_number).padStart(2, "0")}
+                            </span>
+                          </span>
+                        ) : (
+                          "--"
+                        )}
                       </td>
                       <td className="px-4 py-3.5 font-medium text-[#0F172A]">
                         {lesson.title}
@@ -480,7 +563,11 @@ export function AdminLessonsCms({
                   >
                     {modules.map((mod) => (
                       <option key={mod.id} value={mod.id}>
-                        M{String(mod.module_number).padStart(2, "0")} —{" "}
+                        [{getCourseBadge(mod.course_slug)}
+                        {mod.course_slug === "complete-cybersecurity-mastery"
+                          ? ` Y${mod.year_number ?? 1}`
+                          : ""}
+                        ] M{String(mod.module_number).padStart(2, "0")} —{" "}
                         {mod.title}
                       </option>
                     ))}

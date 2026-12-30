@@ -4,7 +4,6 @@ import {
   Atom,
   BookOpen,
   CheckCircle2,
-  Clock,
   Cog,
   Dna,
   FlaskConical,
@@ -114,15 +113,22 @@ export default function HomePage() {
                 href="/course"
                 className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1B3B8C] px-6 py-3 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
               >
-                <span>Start the Networking Course</span>
+                <span>Start Networking</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
+                href="/course?track=cybersecurity"
+                className="inline-flex items-center justify-center gap-2 rounded-md border border-[#1B3B8C]/35 bg-[#FFFFFF] px-6 py-3 text-sm font-medium text-[#1B3B8C] transition-colors hover:border-[#1B3B8C] hover:bg-[#EFF4FC]"
+              >
+                <Shield className="h-4 w-4" aria-hidden="true" />
+                <span>Explore Cybersecurity</span>
+              </Link>
+              <Link
                 href="/topics"
-                className="inline-flex items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-6 py-3 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
+                className="inline-flex items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-5 py-3 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
               >
                 <BookOpen className="h-4 w-4 text-[#475569]" aria-hidden="true" />
-                <span>Explore Topic Library</span>
+                <span>Topic Library</span>
               </Link>
             </div>
 
@@ -207,7 +213,7 @@ export default function HomePage() {
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#475569]">
             We focus on depth and clarity instead of dozens of overlapping
-            classes. Networking is live first, with Cybersecurity and core
+            classes. Networking and Cybersecurity are both active now, with core
             sciences planned on the same simple structure.
           </p>
         </div>
@@ -263,36 +269,36 @@ export default function HomePage() {
             </div>
           </article>
 
-          {/* Cybersecurity - Coming Soon */}
-          <article className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-7">
+          {/* Cybersecurity - Active */}
+          <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7">
             <div>
               <div className="flex items-start justify-between gap-4">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] text-[#475569]">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
                   <Shield className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <span className="inline-flex items-center rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-0.5 text-xs font-medium text-[#B45309]">
-                  Coming Soon
+                <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-0.5 text-xs font-medium text-[#15803D]">
+                  Active
                 </span>
               </div>
 
               <h3 className="mt-5 font-serif text-2xl font-semibold text-[#0F172A]">
                 Cybersecurity
               </h3>
-              <p className="mt-1 text-xs font-medium tracking-wide text-[#64748B] uppercase">
-                Planned Flagship Course &middot; Zero to Advanced
+              <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
+                1 Flagship Course &middot; 4 Years &middot; 64 Modules
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#475569]">
-                Learn how to protect systems, networks, and personal data with
-                clear defensive habits and safe practice challenges. Builds
-                directly on top of the Networking course.
+                Progress from Jr. Security Analyst fundamentals through Bug
+                Bounty, SOC/DFIR, Penetration Testing, Active Directory, Cloud
+                Security, Binary Analysis, and AI Security Architecture.
               </p>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                {["Defense Basics", "Access Control", "Safe Labs"].map(
+                {["SOC & DFIR", "Web Security", "Active Directory", "Cloud", "AI Security"].map(
                   (tag) => (
                     <span
                       key={tag}
-                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] text-[#64748B]"
+                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] text-[#334155]"
                     >
                       {tag}
                     </span>
@@ -301,9 +307,14 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-7 flex items-center gap-2 border-t border-[#E2E8F0] pt-5 text-sm text-[#64748B]">
-              <Clock className="h-4 w-4" aria-hidden="true" />
-              <span>Scheduled after the Networking launch</span>
+            <div className="mt-7 border-t border-[#E2E8F0] pt-5">
+              <Link
+                href="/course?track=cybersecurity"
+                className="inline-flex items-center gap-2 text-sm font-medium text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
+              >
+                <span>Open Cybersecurity Course</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
           </article>
         </div>

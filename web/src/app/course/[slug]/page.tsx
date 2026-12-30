@@ -5,9 +5,9 @@ import { fetchLessonDetailData } from "@/lib/course-data";
 import { LessonReaderShell } from "@/components/LessonReaderShell";
 
 export const metadata: Metadata = {
-  title: "Networking Lesson",
+  title: "Course Lesson",
   description:
-    "Plain-English Networking lesson from Complete Networking Mastery on OrionCampus.",
+    "Plain-English Networking and Cybersecurity lessons on OrionCampus.",
 };
 
 function LessonLoadingState() {
@@ -15,7 +15,7 @@ function LessonLoadingState() {
     <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8">
         <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-          Networking Course
+          OrionCampus Lesson
         </p>
         <h1 className="mt-2 font-serif text-3xl font-semibold text-[#0F172A]">
           Loading lesson...

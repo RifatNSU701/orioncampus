@@ -11,9 +11,14 @@ import {
   Clock,
   FlaskConical,
   Library,
+  Shield,
   ShieldCheck,
 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import {
+  CYBERSECURITY_COURSE_SLUG,
+  NETWORKING_COURSE_SLUG,
+} from "@/lib/course-data";
 
 export const metadata: Metadata = {
   title: "Student Dashboard",
@@ -93,6 +98,7 @@ async function DashboardContent() {
 
   const [
     profileRes,
+    coursesRes,
     modulesRes,
     lessonsRes,
     progressRes,
@@ -107,8 +113,12 @@ async function DashboardContent() {
       .eq("id", user.id)
       .maybeSingle(),
     supabase
+      .from("courses")
+      .select("id, slug, title")
+      .eq("is_published", true),
+    supabase
       .from("modules")
-      .select("id, phase_title, module_number, title")
+      .select("id, course_id, phase_title, module_number, title")
       .order("module_number", { ascending: true }),
     supabase
       .from("lessons")
@@ -149,12 +159,35 @@ async function DashboardContent() {
     user.email?.split("@")[0] ||
     "Student";
 
-  const modules = modulesRes.data ?? [];
+  const publishedCourses = coursesRes.data ?? [];
+  const networkingCourse = publishedCourses.find(
+    (c) => c.slug === NETWORKING_COURSE_SLUG
+  );
+  const cyberCourse = publishedCourses.find(
+    (c) => c.slug === CYBERSECURITY_COURSE_SLUG
+  );
+
+  const allModules = modulesRes.data ?? [];
+  const modules = networkingCourse
+    ? allModules.filter((m) => m.course_id === networkingCourse.id)
+    : allModules;
+  const cyberModuleIds = new Set(
+    cyberCourse
+      ? allModules
+          .filter((m) => m.course_id === cyberCourse.id)
+          .map((m) => m.id)
+      : []
+  );
+
   const lessons = lessonsRes.data ?? [];
   const labs = labsRes.data ?? [];
   const completedLessonSet = new Set(
     (progressRes.data ?? []).map((r) => r.lesson_id)
   );
+  const cyberLessons = lessons.filter((l) => cyberModuleIds.has(l.module_id));
+  const cyberCompletedCount = cyberLessons.filter((l) =>
+    completedLessonSet.has(l.id)
+  ).length;
   const passedLabSet = new Set(
     (labAttemptsRes.data ?? []).filter((r) => r.passed).map((r) => r.lab_id)
   );
@@ -655,6 +688,54 @@ async function DashboardContent() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </section>
+
+          {cyberCourse && cyberLessons.length > 0 && (
+            <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Shield
+                    className="h-5 w-5 text-[#1B3B8C]"
+                    aria-hidden="true"
+                  />
+                  <h2 className="font-serif text-xl font-semibold text-[#0F172A]">
+                    Cybersecurity Track
+                  </h2>
+                </div>
+                <span className="rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]">
+                  Active
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                4-Year, 16-Phase, 64-Module flagship curriculum from Jr.
+                Security Analyst to Principal Researcher &amp; Architect.
+              </p>
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-xs font-medium text-[#475569] tabular-nums">
+                  <span>Modules completed</span>
+                  <span className="font-mono text-[#0F172A]">
+                    {cyberCompletedCount} / {cyberLessons.length}
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                  <div
+                    className="h-full rounded-full bg-[#1B3B8C]"
+                    style={{
+                      width: `${Math.round(
+                        (cyberCompletedCount / cyberLessons.length) * 100
+                      )}%`,
+                    }}
+                  />
+                </div>
+              </div>
+              <Link
+                href="/course?track=cybersecurity"
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2.5 text-sm font-medium text-[#1B3B8C] transition-colors hover:border-[#1B3B8C]/40 hover:bg-[#EFF4FC]"
+              >
+                <span>Open Cybersecurity Roadmap</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </section>
+          )}
         </div>
       </div>
     </div>

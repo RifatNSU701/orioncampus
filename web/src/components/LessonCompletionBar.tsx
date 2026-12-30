@@ -14,6 +14,8 @@ import type { LessonNavItem } from "@/lib/course-data";
 interface LessonCompletionBarProps {
   lessonId: string;
   lessonSlug: string;
+  courseHref?: string;
+  courseTitle?: string;
   isSignedIn: boolean;
   isCompleted: boolean;
   previousLesson: LessonNavItem | null;
@@ -24,6 +26,8 @@ interface LessonCompletionBarProps {
 export function LessonCompletionBar({
   lessonId,
   lessonSlug,
+  courseHref = "/course",
+  courseTitle = "Complete Networking Mastery: Zero to Advanced",
   isSignedIn,
   isCompleted,
   previousLesson,
@@ -96,8 +100,7 @@ export function LessonCompletionBar({
             aria-hidden="true"
           />
           <span>
-            You have completed every lesson in Complete Networking Mastery: Zero
-            to Advanced. Great work!
+            You have completed every lesson in {courseTitle}. Great work!
           </span>
         </div>
       )}
@@ -157,7 +160,7 @@ export function LessonCompletionBar({
             </Link>
           ) : (
             <Link
-              href="/course"
+              href={courseHref}
               className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />

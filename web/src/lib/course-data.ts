@@ -1,12 +1,37 @@
 import "server-only";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
+import {
+  CYBERSECURITY_COURSE_SLUG,
+  CYBERSECURITY_YEAR_META,
+  NETWORKING_COURSE_SLUG,
+  type YearMilestoneMeta,
+} from "@/lib/course-constants";
+
+export {
+  CYBERSECURITY_COURSE_SLUG,
+  CYBERSECURITY_YEAR_META,
+  NETWORKING_COURSE_SLUG,
+  type YearMilestoneMeta,
+};
+
+export interface CourseTrackOption {
+  id: string;
+  slug: string;
+  title: string;
+  shortLabel: string;
+  sectorSlug: string;
+  sectorTitle: string;
+}
+
 export interface CourseSummary {
   id: string;
   slug: string;
   title: string;
   description: string;
   levelRange: string;
+  sectorSlug: string;
+  sectorTitle: string;
 }
 
 export interface LabBadgeInfo {
@@ -22,6 +47,7 @@ export interface LessonNavItem {
   title: string;
   moduleId: string;
   moduleNumber: number;
+  yearNumber: number;
   moduleTitle: string;
   phaseTitle: string;
   estimatedMinutes: number;
@@ -32,6 +58,7 @@ export interface ModuleWithLesson {
   id: string;
   phaseTitle: string;
   moduleNumber: number;
+  yearNumber: number;
   title: string;
   summary: string;
   estimatedMinutes: number;
@@ -45,6 +72,7 @@ export interface ModuleWithLesson {
 
 export interface PhaseGroup {
   phaseTitle: string;
+  yearNumber: number;
   modules: ModuleWithLesson[];
   totalMinutes: number;
 }
@@ -53,6 +81,7 @@ export interface CourseHubData {
   configured: boolean;
   error: string | null;
   course: CourseSummary | null;
+  availableCourses: CourseTrackOption[];
   phases: PhaseGroup[];
   allLessons: LessonNavItem[];
   completedLessonIds: string[];
@@ -72,6 +101,7 @@ export interface LessonDetailData extends CourseHubData {
     keyTakeaways: string[];
     moduleId: string;
     moduleNumber: number;
+    yearNumber: number;
     moduleTitle: string;
     phaseTitle: string;
     estimatedMinutes: number;
@@ -81,15 +111,43 @@ export interface LessonDetailData extends CourseHubData {
   nextLesson: LessonNavItem | null;
 }
 
-const NETWORKING_COURSE_SLUG = "complete-networking-mastery";
+export function resolveCourseSlugFromTrack(track?: string | null): string {
+  const normalized = (track ?? "").trim().toLowerCase();
+  if (
+    normalized === "cybersecurity" ||
+    normalized === CYBERSECURITY_COURSE_SLUG
+  ) {
+    return CYBERSECURITY_COURSE_SLUG;
+  }
+  return NETWORKING_COURSE_SLUG;
+}
 
-export async function fetchCourseHubData(): Promise<CourseHubData> {
+function getCourseShortLabel(slug: string, sectorTitle?: string): string {
+  if (slug === NETWORKING_COURSE_SLUG) return "Networking";
+  if (slug === CYBERSECURITY_COURSE_SLUG) return "Cybersecurity";
+  return sectorTitle || slug;
+}
+
+interface RawModuleRow {
+  id: string;
+  phase_title: string;
+  module_number: number;
+  year_number?: number | null;
+  title: string;
+  summary: string;
+  estimated_minutes: number;
+}
+
+export async function fetchCourseHubData(
+  courseSlug: string = NETWORKING_COURSE_SLUG
+): Promise<CourseHubData> {
   if (!isSupabaseConfigured()) {
     return {
       configured: false,
       error:
         "Supabase environment variables are not configured yet. Add them to web/.env.local to load the live curriculum.",
       course: null,
+      availableCourses: [],
       phases: [],
       allLessons: [],
       completedLessonIds: [],
@@ -107,18 +165,19 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
     const { data: userData } = await supabase.auth.getUser();
     const user = userData.user;
 
-    const { data: courseRow, error: courseError } = await supabase
+    const { data: publishedCourses, error: coursesError } = await supabase
       .from("courses")
-      .select("id, slug, title, description, level_range")
-      .eq("slug", NETWORKING_COURSE_SLUG)
-      .eq("is_published", true)
-      .maybeSingle();
+      .select(
+        "id, slug, title, description, level_range, sectors(slug, title, display_order)"
+      )
+      .eq("is_published", true);
 
-    if (courseError) {
+    if (coursesError) {
       return {
         configured: true,
-        error: `Could not load course details: ${courseError.message}`,
+        error: `Could not load course details: ${coursesError.message}`,
         course: null,
+        availableCourses: [],
         phases: [],
         allLessons: [],
         completedLessonIds: [],
@@ -129,13 +188,50 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         totalEstimatedMinutes: 0,
       };
     }
+
+    const normalizedCourses = (publishedCourses ?? [])
+      .map((row) => {
+        const rawSector = row.sectors as
+          | { slug: string; title: string; display_order: number }
+          | Array<{ slug: string; title: string; display_order: number }>
+          | null;
+        const sector = Array.isArray(rawSector) ? rawSector[0] : rawSector;
+        return {
+          id: row.id,
+          slug: row.slug,
+          title: row.title,
+          description: row.description,
+          levelRange: row.level_range,
+          sectorSlug: sector?.slug ?? row.slug,
+          sectorTitle: sector?.title ?? getCourseShortLabel(row.slug),
+          displayOrder: sector?.display_order ?? 99,
+        };
+      })
+      .sort((a, b) => a.displayOrder - b.displayOrder);
+
+    const availableCourses: CourseTrackOption[] = normalizedCourses.map(
+      (c) => ({
+        id: c.id,
+        slug: c.slug,
+        title: c.title,
+        shortLabel: getCourseShortLabel(c.slug, c.sectorTitle),
+        sectorSlug: c.sectorSlug,
+        sectorTitle: c.sectorTitle,
+      })
+    );
+
+    const courseRow = normalizedCourses.find((c) => c.slug === courseSlug);
 
     if (!courseRow) {
+      const migrationHint =
+        courseSlug === CYBERSECURITY_COURSE_SLUG
+          ? "The Cybersecurity course has not been seeded yet. Run supabase/migrations/007_cybersecurity_foundation_and_roadmap.sql in your Supabase SQL editor."
+          : "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.";
       return {
         configured: true,
-        error:
-          "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.",
+        error: migrationHint,
         course: null,
+        availableCourses,
         phases: [],
         allLessons: [],
         completedLessonIds: [],
@@ -147,29 +243,67 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
       };
     }
 
-    const { data: moduleRows, error: modulesError } = await supabase
+    let modules: RawModuleRow[] = [];
+    const primaryModulesRes = await supabase
       .from("modules")
-      .select("id, phase_title, module_number, title, summary, estimated_minutes")
+      .select(
+        "id, phase_title, module_number, year_number, title, summary, estimated_minutes"
+      )
       .eq("course_id", courseRow.id)
       .order("module_number", { ascending: true });
 
-    if (modulesError) {
-      return {
-        configured: true,
-        error: `Could not load course modules: ${modulesError.message}`,
-        course: null,
-        phases: [],
-        allLessons: [],
-        completedLessonIds: [],
-        passedLabIds: [],
-        isSignedIn: Boolean(user),
-        courseCompletedAt: null,
-        totalLessons: 0,
-        totalEstimatedMinutes: 0,
-      };
+    if (primaryModulesRes.error) {
+      // Gracefully support databases where migration 007 (year_number) has not run yet.
+      if (
+        primaryModulesRes.error.code === "42703" ||
+        primaryModulesRes.error.message.includes("year_number")
+      ) {
+        const fallbackModulesRes = await supabase
+          .from("modules")
+          .select(
+            "id, phase_title, module_number, title, summary, estimated_minutes"
+          )
+          .eq("course_id", courseRow.id)
+          .order("module_number", { ascending: true });
+
+        if (fallbackModulesRes.error) {
+          return {
+            configured: true,
+            error: `Could not load course modules: ${fallbackModulesRes.error.message}`,
+            course: null,
+            availableCourses,
+            phases: [],
+            allLessons: [],
+            completedLessonIds: [],
+            passedLabIds: [],
+            isSignedIn: Boolean(user),
+            courseCompletedAt: null,
+            totalLessons: 0,
+            totalEstimatedMinutes: 0,
+          };
+        }
+
+        modules = fallbackModulesRes.data ?? [];
+      } else {
+        return {
+          configured: true,
+          error: `Could not load course modules: ${primaryModulesRes.error.message}`,
+          course: null,
+          availableCourses,
+          phases: [],
+          allLessons: [],
+          completedLessonIds: [],
+          passedLabIds: [],
+          isSignedIn: Boolean(user),
+          courseCompletedAt: null,
+          totalLessons: 0,
+          totalEstimatedMinutes: 0,
+        };
+      }
+    } else {
+      modules = primaryModulesRes.data ?? [];
     }
 
-    const modules = moduleRows ?? [];
     const moduleIds = modules.map((m) => m.id);
 
     const [lessonsRes, labsRes, progressRes, labAttemptsRes, profileRes] =
@@ -214,6 +348,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         configured: true,
         error: `Could not load course lessons: ${lessonsRes.error.message}`,
         course: null,
+        availableCourses,
         phases: [],
         allLessons: [],
         completedLessonIds: [],
@@ -254,6 +389,10 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
     let totalEstimatedMinutes = 0;
 
     for (const mod of modules) {
+      const yearNumber =
+        typeof mod.year_number === "number" && mod.year_number >= 1
+          ? mod.year_number
+          : 1;
       totalEstimatedMinutes += mod.estimated_minutes;
       const modLessons = lessonsByModule.get(mod.id) ?? [];
       const firstLesson = modLessons[0] ?? null;
@@ -265,6 +404,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
           title: lesson.title,
           moduleId: mod.id,
           moduleNumber: mod.module_number,
+          yearNumber,
           moduleTitle: mod.title,
           phaseTitle: mod.phase_title,
           estimatedMinutes: mod.estimated_minutes,
@@ -276,6 +416,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         id: mod.id,
         phaseTitle: mod.phase_title,
         moduleNumber: mod.module_number,
+        yearNumber,
         title: mod.title,
         summary: mod.summary,
         estimatedMinutes: mod.estimated_minutes,
@@ -296,6 +437,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
       } else {
         phaseMap.set(mod.phase_title, {
           phaseTitle: mod.phase_title,
+          yearNumber,
           modules: [modEntry],
           totalMinutes: mod.estimated_minutes,
         });
@@ -311,6 +453,13 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
       ? (labAttemptsRes.data ?? []).map((row) => row.lab_id)
       : [];
 
+    const courseCompletedAt =
+      courseRow.slug === NETWORKING_COURSE_SLUG
+        ? (profileRes.data?.course_completed_at ?? null)
+        : allLessons.length > 0 && completedLessonIds.length >= allLessons.length
+          ? "completed"
+          : null;
+
     return {
       configured: true,
       error: null,
@@ -319,14 +468,17 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
         slug: courseRow.slug,
         title: courseRow.title,
         description: courseRow.description,
-        levelRange: courseRow.level_range,
+        levelRange: courseRow.levelRange,
+        sectorSlug: courseRow.sectorSlug,
+        sectorTitle: courseRow.sectorTitle,
       },
+      availableCourses,
       phases: Array.from(phaseMap.values()),
       allLessons,
       completedLessonIds,
       passedLabIds,
       isSignedIn: Boolean(user),
-      courseCompletedAt: profileRes.data?.course_completed_at ?? null,
+      courseCompletedAt,
       totalLessons: allLessons.length,
       totalEstimatedMinutes,
     };
@@ -338,6 +490,7 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
           ? err.message
           : "An unexpected error occurred while loading the course.",
       course: null,
+      availableCourses: [],
       phases: [],
       allLessons: [],
       completedLessonIds: [],
@@ -353,7 +506,35 @@ export async function fetchCourseHubData(): Promise<CourseHubData> {
 export async function fetchLessonDetailData(
   slug: string
 ): Promise<LessonDetailData | null> {
-  const hub = await fetchCourseHubData();
+  if (!isSupabaseConfigured()) {
+    return null;
+  }
+
+  const supabase = await createClient();
+
+  const { data: lessonRow, error } = await supabase
+    .from("lessons")
+    .select(
+      "id, slug, title, content_markdown, key_takeaways, module_id, modules!inner(course_id, courses!inner(slug, is_published))"
+    )
+    .eq("slug", slug)
+    .eq("modules.courses.is_published", true)
+    .maybeSingle();
+
+  if (error || !lessonRow) {
+    return null;
+  }
+
+  const rawMod = lessonRow.modules as
+    | { course_id: string; courses: { slug: string; is_published: boolean } | Array<{ slug: string; is_published: boolean }> }
+    | Array<{ course_id: string; courses: { slug: string; is_published: boolean } | Array<{ slug: string; is_published: boolean }> }>;
+  const modObj = Array.isArray(rawMod) ? rawMod[0] : rawMod;
+  const courseObj = Array.isArray(modObj?.courses)
+    ? modObj?.courses[0]
+    : modObj?.courses;
+  const courseSlug = courseObj?.slug ?? NETWORKING_COURSE_SLUG;
+
+  const hub = await fetchCourseHubData(courseSlug);
   if (!hub.configured || hub.error || !hub.course) {
     return null;
   }
@@ -364,17 +545,6 @@ export async function fetchLessonDetailData(
   }
 
   const navItem = hub.allLessons[currentIndex];
-  const supabase = await createClient();
-
-  const { data: lessonRow, error } = await supabase
-    .from("lessons")
-    .select("id, slug, title, content_markdown, key_takeaways, module_id")
-    .eq("slug", slug)
-    .maybeSingle();
-
-  if (error || !lessonRow) {
-    return null;
-  }
 
   const keyTakeaways = Array.isArray(lessonRow.key_takeaways)
     ? lessonRow.key_takeaways.filter(
@@ -401,6 +571,7 @@ export async function fetchLessonDetailData(
       keyTakeaways,
       moduleId: lessonRow.module_id,
       moduleNumber: navItem.moduleNumber,
+      yearNumber: navItem.yearNumber,
       moduleTitle: navItem.moduleTitle,
       phaseTitle: navItem.phaseTitle,
       estimatedMinutes: navItem.estimatedMinutes,

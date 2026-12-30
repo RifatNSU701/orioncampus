@@ -56,9 +56,8 @@ export async function POST(request: NextRequest) {
   try {
     const { data: lessonCheck, error: lessonCheckError } = await supabase
       .from("lessons")
-      .select("id, modules!inner(courses!inner(slug, is_published))")
+      .select("id, modules!inner(course_id, courses!inner(slug, is_published))")
       .eq("id", lessonId)
-      .eq("modules.courses.slug", NETWORKING_COURSE_SLUG)
       .eq("modules.courses.is_published", true)
       .maybeSingle();
 
@@ -72,6 +71,15 @@ export async function POST(request: NextRequest) {
     if (!lessonCheck) {
       return NextResponse.json({ error: "Lesson not found." }, { status: 404 });
     }
+
+    const rawMod = lessonCheck.modules as
+      | { course_id: string; courses: { slug: string; is_published: boolean } | Array<{ slug: string; is_published: boolean }> }
+      | Array<{ course_id: string; courses: { slug: string; is_published: boolean } | Array<{ slug: string; is_published: boolean }> }>;
+    const modObj = Array.isArray(rawMod) ? rawMod[0] : rawMod;
+    const courseObj = Array.isArray(modObj?.courses)
+      ? modObj?.courses[0]
+      : modObj?.courses;
+    const lessonCourseSlug = courseObj?.slug ?? NETWORKING_COURSE_SLUG;
 
     const nowIso = new Date().toISOString();
 
@@ -111,7 +119,7 @@ export async function POST(request: NextRequest) {
     const { data: courseLessons, error: courseLessonsError } = await supabase
       .from("lessons")
       .select("id, modules!inner(courses!inner(slug, is_published))")
-      .eq("modules.courses.slug", NETWORKING_COURSE_SLUG)
+      .eq("modules.courses.slug", lessonCourseSlug)
       .eq("modules.courses.is_published", true);
 
     if (courseLessonsError) {
@@ -145,11 +153,14 @@ export async function POST(request: NextRequest) {
 
     const profileUpdates: {
       last_active_at: string;
-      course_completed_at: string | null;
+      course_completed_at?: string | null;
     } = {
       last_active_at: nowIso,
-      course_completed_at: courseCompleted ? nowIso : null,
     };
+
+    if (lessonCourseSlug === NETWORKING_COURSE_SLUG) {
+      profileUpdates.course_completed_at = courseCompleted ? nowIso : null;
+    }
 
     const profileWriter = process.env.SUPABASE_SERVICE_ROLE_KEY
       ? createAdminClient()
