@@ -7,13 +7,14 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 export const metadata: Metadata = {
   title: "Verify Certificate",
   description:
-    "Publicly verify an official OrionCampus Networking Mastery credential.",
+    "Publicly verify an official OrionCampus Course Mastery credential.",
 };
 
 interface VerifyRpcPayload {
   valid?: boolean;
   student_name?: string;
   course_title?: string;
+  exam_title?: string;
   score_percent?: number;
   issued_at?: string;
   certificate_code?: string;
@@ -103,8 +104,11 @@ async function VerifyContent({
           Officially passed the final examination for
         </p>
         <p className="mt-1 font-serif text-xl font-semibold text-[#1B3B8C]">
-          {payload.course_title || "Complete Networking Mastery: Zero to Advanced"}
+          {payload.course_title || "OrionCampus Flagship Course"}
         </p>
+        {payload.exam_title && (
+          <p className="mt-1 text-xs text-[#64748B]">{payload.exam_title}</p>
+        )}
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-4 border-t border-[#E2E8F0] pt-6 sm:grid-cols-3">

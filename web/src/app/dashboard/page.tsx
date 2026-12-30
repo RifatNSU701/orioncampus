@@ -706,7 +706,7 @@ async function DashboardContent() {
                 </span>
               </div>
               <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                4-Year, 16-Phase, 64-Module flagship curriculum from Jr.
+                4-Class, 16-Phase, 64-Module flagship curriculum from Jr.
                 Security Analyst to Principal Researcher &amp; Architect.
               </p>
               <div className="mt-4">

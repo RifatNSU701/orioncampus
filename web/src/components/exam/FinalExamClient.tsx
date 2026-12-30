@@ -12,20 +12,17 @@ import {
   Clock,
   Flag,
   Loader2,
+  Lock,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
-import type { PublicExamQuestion } from "@/lib/exam-bank";
+import type {
+  ExamEligibilityStatus,
+  PastExamAttempt,
+  PublicExamQuestion,
+} from "@/lib/exam-types";
 
-export interface PastExamAttempt {
-  id: string;
-  scorePercent: number;
-  correctCount: number;
-  totalQuestions: number;
-  passed: boolean;
-  certificateCode: string | null;
-  completedAt: string;
-}
+export type { PastExamAttempt };
 
 interface ReviewItem {
   id: string;
@@ -40,6 +37,11 @@ interface ReviewItem {
 
 interface ExamResultPayload {
   attemptId: string;
+  examSlug: string;
+  examTitle: string;
+  courseSlug: string;
+  unlocksCertificate: boolean;
+  passingScore: number;
   scorePercent: number;
   correctCount: number;
   totalQuestions: number;
@@ -50,6 +52,13 @@ interface ExamResultPayload {
 }
 
 interface FinalExamClientProps {
+  examSlug: string;
+  examTitle: string;
+  courseSlug: string;
+  courseTitle: string;
+  courseHref: string;
+  unlocksCertificate: boolean;
+  eligibility: ExamEligibilityStatus;
   questions: PublicExamQuestion[];
   passingScore: number;
   durationMinutes: number;
@@ -75,6 +84,13 @@ function formatShortDate(iso: string): string {
 }
 
 export function FinalExamClient({
+  examSlug,
+  examTitle,
+  courseSlug,
+  courseTitle,
+  courseHref,
+  unlocksCertificate,
+  eligibility,
   questions,
   passingScore,
   durationMinutes,
@@ -110,7 +126,7 @@ export function FinalExamClient({
       const response = await fetch("/api/exam/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: answersRef.current }),
+        body: JSON.stringify({ examSlug, answers: answersRef.current }),
       });
 
       const payload = (await response.json()) as
@@ -138,7 +154,7 @@ export function FinalExamClient({
       setSubmitting(false);
       submittingRef.current = false;
     }
-  }, []);
+  }, [examSlug]);
 
   useEffect(() => {
     if (stage !== "active") return;
@@ -195,27 +211,71 @@ export function FinalExamClient({
     );
   }
 
+  const minCorrectNeeded = Math.ceil((passingScore / 100) * questions.length);
+  const modulePct =
+    eligibility.modulesRequired > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (eligibility.modulesCompleted / eligibility.modulesRequired) * 100
+          )
+        )
+      : 0;
+  const certificateHref = `/certificate?course=${encodeURIComponent(courseSlug)}`;
+
   if (stage === "intro") {
     return (
       <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/exam"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1B3B8C] hover:text-[#152E6E]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>All Exams</span>
+          </Link>
+          <Link
+            href={courseHref}
+            className="text-xs font-medium text-[#475569] hover:text-[#0F172A]"
+          >
+            Back to {courseTitle}
+          </Link>
+        </div>
+
         <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-9">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-8">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-                <Award className="h-4 w-4" aria-hidden="true" />
-                Official Credential Exam
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
+                  <Award className="h-4 w-4" aria-hidden="true" />
+                  {unlocksCertificate
+                    ? "Official Certificate Exam"
+                    : `Class ${eligibility.exam.classNumber ?? ""} Assessment`}
+                </span>
+                {eligibility.unlocked ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 text-[11px] font-medium text-[#1B3B8C]">
+                    Unlocked
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-[11px] font-medium text-[#B45309]">
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Locked
+                  </span>
+                )}
+              </div>
+
               <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-                Networking Mastery Final Exam
+                {examTitle}
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
-                Test everything you learned across all 8 phases—from cabling and
-                subnetting to OSPF, ACLs, security hardening, Python Netmiko,
-                MikroTik ISP setups, and cloud VPC/VNet design. Pass with{" "}
+                {courseTitle}. Score{" "}
                 <strong className="font-semibold text-[#0F172A]">
                   {passingScore}% or higher
                 </strong>{" "}
-                to earn a verifiable OrionCampus certificate.
+                to pass.{" "}
+                {unlocksCertificate
+                  ? "Passing this Course Final Exam unlocks your printable, publicly verifiable OrionCampus Certificate."
+                  : "Passing this Class Final Exam unlocks progression toward the next Class Exam and Course Final Exam."}
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -227,7 +287,7 @@ export function FinalExamClient({
                     {questions.length}
                   </p>
                   <p className="mt-0.5 text-xs text-[#475569]">
-                    Across all 8 phases
+                    Server-side graded
                   </p>
                 </div>
                 <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
@@ -249,25 +309,148 @@ export function FinalExamClient({
                     {passingScore}%
                   </p>
                   <p className="mt-0.5 text-xs text-[#475569]">
-                    23 / 30 correct minimum
+                    {minCorrectNeeded} / {questions.length} correct minimum
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] p-6 lg:col-span-4">
-              {isSignedIn ? (
+              {!isSignedIn ? (
+                <div className="space-y-4">
+                  <p className="text-sm font-semibold text-[#0F172A]">
+                    Sign in to unlock and take this exam
+                  </p>
+                  <p className="text-xs leading-relaxed text-[#475569]">
+                    We verify your completed modules and link exam grades and
+                    certificates directly to your OrionCampus account.
+                  </p>
+                  <Link
+                    href={`/auth/login?next=${encodeURIComponent(`/exam?exam=${examSlug}`)}`}
+                    className="flex w-full items-center justify-center rounded-md bg-[#1B3B8C] px-4 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
+                  >
+                    Sign In to Continue
+                  </Link>
+                  <Link
+                    href={courseHref}
+                    className="flex w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+                  >
+                    Review Course First
+                  </Link>
+                </div>
+              ) : !eligibility.unlocked ? (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]">
+                    <Lock
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="font-semibold text-[#92400E]">
+                        Exam Locked
+                      </p>
+                      <p className="mt-1 leading-relaxed">
+                        Meet both requirements below to unlock this exam:
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span
+                        className={
+                          eligibility.moduleRequirementMet
+                            ? "font-medium text-[#15803D]"
+                            : "text-[#475569]"
+                        }
+                      >
+                        {eligibility.exam.examType === "class_final"
+                          ? `Class ${eligibility.exam.classNumber ?? ""} modules`
+                          : "Course modules"}
+                      </span>
+                      <span className="font-mono text-[#0F172A] tabular-nums">
+                        {eligibility.modulesCompleted}/
+                        {eligibility.modulesRequired}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                      <div
+                        className={`h-full rounded-full ${
+                          eligibility.moduleRequirementMet
+                            ? "bg-[#15803D]"
+                            : "bg-[#1B3B8C]"
+                        }`}
+                        style={{ width: `${modulePct}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {eligibility.priorExams.length > 0 && (
+                    <div className="space-y-1.5 border-t border-[#E2E8F0] pt-3">
+                      <p className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+                        Prior Required Exams
+                      </p>
+                      {eligibility.priorExams.map((prior) => (
+                        <div
+                          key={prior.slug}
+                          className="flex items-center gap-2 text-xs"
+                        >
+                          {prior.passed ? (
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 shrink-0 text-[#15803D]"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Lock
+                              className="h-3.5 w-3.5 shrink-0 text-[#B45309]"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <Link
+                            href={`/exam?exam=${encodeURIComponent(prior.slug)}`}
+                            className={`hover:underline ${
+                              prior.passed
+                                ? "text-[#15803D]"
+                                : "font-medium text-[#0F172A]"
+                            }`}
+                          >
+                            {prior.title}
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled
+                    className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#E2E8F0] px-4 py-2.5 text-sm font-medium text-[#64748B]"
+                  >
+                    <Lock className="h-4 w-4" aria-hidden="true" />
+                    <span>Exam Locked</span>
+                  </button>
+
+                  <Link
+                    href={courseHref}
+                    className="flex w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#1B3B8C] hover:bg-[#EFF4FC]"
+                  >
+                    Complete Remaining Modules
+                  </Link>
+                </div>
+              ) : (
                 <div className="space-y-4">
                   <div>
                     <p className="text-xs font-semibold tracking-wider text-[#475569] uppercase">
                       Your Exam Standing
                     </p>
                     <p className="mt-1 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
-                      {bestAttempt ? `Best: ${bestAttempt.scorePercent}%` : "No attempts yet"}
+                      {bestAttempt
+                        ? `Best: ${bestAttempt.scorePercent}%`
+                        : "Ready to Begin"}
                     </p>
                     <p className="mt-1 text-xs text-[#475569]">
-                      {passedBefore
-                        ? "You already earned an official certificate. Retake anytime to improve your score."
+                      {passedBefore && unlocksCertificate
+                        ? "You already earned this official certificate. Retake anytime to improve your score."
                         : "All answers are graded securely on the server after you submit."}
                     </p>
                   </div>
@@ -278,42 +461,22 @@ export function FinalExamClient({
                     className="flex w-full items-center justify-center gap-2 rounded-md bg-[#1B3B8C] px-4 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
                   >
                     <span>
-                      {pastAttempts.length > 0 ? "Start New Attempt" : "Start Final Exam"}
+                      {pastAttempts.length > 0
+                        ? "Start New Attempt"
+                        : "Start Exam"}
                     </span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </button>
 
-                  {passedBefore && (
+                  {passedBefore && unlocksCertificate && (
                     <Link
-                      href="/certificate"
+                      href={certificateHref}
                       className="flex w-full items-center justify-center gap-2 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-sm font-medium text-[#15803D] transition-colors hover:bg-[#DCFCE7]"
                     >
                       <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                       <span>View &amp; Print Certificate</span>
                     </Link>
                   )}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <p className="text-sm font-semibold text-[#0F172A]">
-                    Sign in to take the final exam
-                  </p>
-                  <p className="text-xs leading-relaxed text-[#475569]">
-                    We link exam grades and verifiable certificate codes directly
-                    to your OrionCampus account.
-                  </p>
-                  <Link
-                    href="/auth/login?next=/exam"
-                    className="flex w-full items-center justify-center rounded-md bg-[#1B3B8C] px-4 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
-                  >
-                    Sign In to Begin
-                  </Link>
-                  <Link
-                    href="/course"
-                    className="flex w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
-                  >
-                    Review Course First
-                  </Link>
                 </div>
               )}
             </div>
@@ -402,7 +565,9 @@ export function FinalExamClient({
                   <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
                 {result.passed
-                  ? "Passed — Certificate Issued"
+                  ? result.unlocksCertificate
+                    ? "Passed — Certificate Issued"
+                    : "Passed — Class Exam Complete"
                   : "Not Passed Yet"}
               </span>
               <h1 className="mt-3 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums sm:text-4xl">
@@ -411,8 +576,10 @@ export function FinalExamClient({
               </h1>
               <p className="mt-2 max-w-xl text-sm text-[#475569]">
                 {result.passed
-                  ? "Congratulations! Your certificate code has been recorded on your profile and is ready to verify publicly or print as PDF."
-                  : `Passing requires ${passingScore}%. Review the phase bars and explanations below, brush up on any weak spots, and try again when ready.`}
+                  ? result.unlocksCertificate
+                    ? "Congratulations! Your certificate code has been recorded on your profile and is ready to verify publicly or print as PDF."
+                    : "Congratulations! You passed this Class Final Exam and moved closer to unlocking the Course Final Exam and Official Certificate."
+                  : `Passing requires ${passingScore}%. Review the topic bars and explanations below, brush up on any weak spots, and try again when ready.`}
               </p>
               {result.certificateCode && (
                 <p className="mt-3 font-mono text-xs text-[#1B3B8C]">
@@ -422,15 +589,21 @@ export function FinalExamClient({
             </div>
 
             <div className="flex flex-wrap gap-3">
-              {result.passed && (
+              {result.passed && result.unlocksCertificate && (
                 <Link
-                  href="/certificate"
+                  href={`/certificate?course=${encodeURIComponent(result.courseSlug)}`}
                   className="inline-flex items-center gap-2 rounded-md bg-[#15803D] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#166534]"
                 >
                   <Award className="h-4 w-4" aria-hidden="true" />
                   <span>View &amp; Print Certificate</span>
                 </Link>
               )}
+              <Link
+                href="/exam"
+                className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+              >
+                <span>All Exams</span>
+              </Link>
               <button
                 type="button"
                 onClick={startExam}

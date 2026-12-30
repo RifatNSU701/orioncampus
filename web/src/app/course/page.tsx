@@ -17,8 +17,10 @@ import {
   NETWORKING_COURSE_SLUG,
   resolveCourseSlugFromTrack,
 } from "@/lib/course-data";
+import { getCourseExamsWithEligibility } from "@/lib/exam-eligibility";
 import { CourseAccordion } from "@/components/CourseAccordion";
 import { CybersecurityCurriculumClient } from "@/components/CybersecurityCurriculumClient";
+import { ExamStatusCard } from "@/components/exam/ExamStatusCard";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -145,28 +147,25 @@ async function CourseHubContent({
   const initialOpenPhaseTitle = nextLesson?.phaseTitle;
   const totalHours = Math.round((data.totalEstimatedMinutes / 60) * 10) / 10;
 
-  let hasCertificate = false;
-  if (!isCyber && data.isSignedIn) {
+  let currentUserId: string | null = null;
+  if (data.isSignedIn) {
     try {
       const supabase = await createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (user) {
-        const { data: certRow } = await supabase
-          .from("exam_attempts")
-          .select("certificate_code")
-          .eq("user_id", user.id)
-          .eq("passed", true)
-          .not("certificate_code", "is", null)
-          .limit(1)
-          .maybeSingle();
-        hasCertificate = Boolean(certRow?.certificate_code);
-      }
+      currentUserId = user?.id ?? null;
     } catch {
-      hasCertificate = false;
+      currentUserId = null;
     }
   }
+
+  const examStatuses = await getCourseExamsWithEligibility(
+    activeCourseSlug,
+    currentUserId
+  );
+  const networkingFinalExam =
+    examStatuses.find((item) => item.exam.examType === "course_final") ?? null;
 
   const signInNext = isCyber ? "/course?track=cybersecurity" : "/course";
   const hasCyberPublished =
@@ -222,7 +221,7 @@ async function CourseHubContent({
               </span>
               {isCyber && (
                 <span className="inline-flex items-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 text-xs font-medium text-[#1B3B8C]">
-                  4-Year Roadmap
+                  4-Class Roadmap
                 </span>
               )}
               {isCourseCompleted && (
@@ -247,7 +246,7 @@ async function CourseHubContent({
                   className="h-4 w-4 text-[#1B3B8C]"
                   aria-hidden="true"
                 />
-                {isCyber ? "4 years · " : ""}
+                {isCyber ? "4 classes · " : ""}
                 {data.phases.length} phases &middot; {totalLessons} modules
               </span>
               <span className="inline-flex items-center gap-1.5 tabular-nums">
@@ -306,11 +305,11 @@ async function CourseHubContent({
       <section className="mt-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <h2 className="font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">
-            {isCyber ? "4-Year Curriculum Roadmap" : "Course Curriculum"}
+            {isCyber ? "4-Class Curriculum Roadmap" : "Course Curriculum"}
           </h2>
           {isCyber && (
             <span className="text-xs text-[#64748B]">
-              Filter by year to focus on one career milestone at a time.
+              Filter by class to focus on one career milestone at a time.
             </span>
           )}
         </div>
@@ -320,6 +319,8 @@ async function CourseHubContent({
             phases={data.phases}
             completedLessonIds={data.completedLessonIds}
             passedLabIds={data.passedLabIds}
+            examStatuses={examStatuses}
+            courseSlug={activeCourseSlug}
             initialOpenPhaseTitle={initialOpenPhaseTitle}
           />
         ) : (
@@ -332,75 +333,27 @@ async function CourseHubContent({
         )}
       </section>
 
-      {/* Bottom Course Milestone Card */}
-      {activeCourseSlug === NETWORKING_COURSE_SLUG ? (
-        <section className="mt-10 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-8">
-          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-                <Award className="h-4 w-4" aria-hidden="true" />
-                Capstone Assessment
-              </span>
-              <h2 className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">
-                Capstone: Final Exam &amp; Official Certificate
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                Ready to prove your skills across all 8 phases? Take the timed
-                30-question final exam (75% passing score) to unlock a
-                printable, publicly verifiable OrionCampus Certificate of
-                Mastery.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href="/exam"
-                className="inline-flex items-center gap-2 rounded-md bg-[#1B3B8C] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
-              >
-                <span>
-                  {hasCertificate ? "Retake Final Exam" : "Take Final Exam"}
-                </span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              {hasCertificate && (
-                <Link
-                  href="/certificate"
-                  className="inline-flex items-center gap-2 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-5 py-2.5 text-sm font-medium text-[#15803D] transition-colors hover:bg-[#DCFCE7]"
-                >
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>View Certificate</span>
-                </Link>
-              )}
-            </div>
+      {/* Bottom Course Milestone Card (Networking only; Cybersecurity renders Class + Course Final Exams inline) */}
+      {activeCourseSlug === NETWORKING_COURSE_SLUG && networkingFinalExam && (
+        <section className="mt-10 space-y-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
+              <Award className="h-4 w-4" aria-hidden="true" />
+              Capstone Assessment
+            </span>
+            <h2 className="mt-1.5 font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">
+              Capstone: Final Exam &amp; Official Certificate
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+              Complete at least 80% of Networking modules (
+              {networkingFinalExam.modulesRequired} of{" "}
+              {networkingFinalExam.modulesTotal}) to unlock the final exam. Pass
+              with {networkingFinalExam.exam.passScorePct}% or higher to earn
+              your verifiable certificate.
+            </p>
           </div>
-        </section>
-      ) : (
-        <section className="mt-10 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-8">
-          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-                <Shield className="h-4 w-4" aria-hidden="true" />
-                Cybersecurity Progression
-              </span>
-              <h2 className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">
-                Build Strong Networking Foundations Alongside Year 1
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                All 64 modules include structured starter study guides today.
-                Deep textbook expansions, hands-on labs, and CTFs are rolling
-                out progressively by year. Strong IP, routing, and VLAN skills
-                from our Networking track accelerate Phases 3 and 9.
-              </p>
-            </div>
 
-            <Link
-              href="/course"
-              className="inline-flex shrink-0 items-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#1B3B8C]/40 hover:bg-[#FAF9F6]"
-            >
-              <span>Open Networking Course</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
+          <ExamStatusCard status={networkingFinalExam} />
         </section>
       )}
     </div>

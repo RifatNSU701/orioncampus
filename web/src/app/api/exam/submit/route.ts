@@ -2,22 +2,25 @@ import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { NETWORKING_COURSE_SLUG } from "@/lib/course-constants";
 import {
-  EXAM_COURSE_SLUG,
-  EXAM_PASSING_SCORE,
-  FINAL_EXAM_BANK,
-} from "@/lib/exam-bank";
+  getCertificatePrefixForCourse,
+  getExamQuestionBank,
+  NETWORKING_FINAL_EXAM_SLUG,
+} from "@/lib/exam-catalog";
+import { checkExamEligibility } from "@/lib/exam-eligibility";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-function generateCertificateCode(): string {
+function generateCertificateCode(courseSlug: string): string {
   const bytes = randomBytes(6);
   let suffix = "";
   for (let i = 0; i < 6; i += 1) {
     suffix += CODE_CHARS[bytes[i] % CODE_CHARS.length];
   }
   const year = new Date().getUTCFullYear();
-  return `OC-NET-${year}-${suffix}`;
+  const prefix = getCertificatePrefixForCourse(courseSlug);
+  return `OC-${prefix}-${year}-${suffix}`;
 }
 
 export async function POST(request: NextRequest) {
@@ -36,14 +39,17 @@ export async function POST(request: NextRequest) {
 
   if (authError || !user) {
     return NextResponse.json(
-      { error: "Please sign in to submit the final exam." },
+      { error: "Please sign in to submit this exam." },
       { status: 401 }
     );
   }
 
-  let body: { answers?: unknown };
+  let body: { examSlug?: unknown; answers?: unknown };
   try {
-    body = (await request.json()) as { answers?: unknown };
+    body = (await request.json()) as {
+      examSlug?: unknown;
+      answers?: unknown;
+    };
   } catch {
     return NextResponse.json(
       { error: "Invalid request payload." },
@@ -51,15 +57,52 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const examSlug =
+    typeof body.examSlug === "string" && body.examSlug.trim().length > 0
+      ? body.examSlug.trim().toLowerCase()
+      : NETWORKING_FINAL_EXAM_SLUG;
+
+  const questionBank = getExamQuestionBank(examSlug);
+  if (!questionBank || questionBank.length === 0) {
+    return NextResponse.json(
+      { error: "The requested exam could not be found." },
+      { status: 404 }
+    );
+  }
+
+  // Server-side universal eligibility enforcement (80% module rule + prior exams passed).
+  const eligibility = await checkExamEligibility(examSlug, user.id);
+  if (!eligibility) {
+    return NextResponse.json(
+      { error: "Exam definition is not available yet." },
+      { status: 404 }
+    );
+  }
+
+  if (!eligibility.unlocked) {
+    return NextResponse.json(
+      {
+        error:
+          eligibility.lockReasons[0] ||
+          "This exam is currently locked until prerequisites are met.",
+        lockReasons: eligibility.lockReasons,
+        eligibility,
+      },
+      { status: 403 }
+    );
+  }
+
   const rawAnswers =
-    body.answers && typeof body.answers === "object" && !Array.isArray(body.answers)
+    body.answers &&
+    typeof body.answers === "object" &&
+    !Array.isArray(body.answers)
       ? (body.answers as Record<string, unknown>)
       : {};
 
   let correctCount = 0;
   const domainBreakdown: Record<string, { correct: number; total: number }> = {};
 
-  const review = FINAL_EXAM_BANK.map((question) => {
+  const review = questionBank.map((question) => {
     const submittedRaw = rawAnswers[question.id];
     const selectedIndex =
       typeof submittedRaw === "number" &&
@@ -93,19 +136,26 @@ export async function POST(request: NextRequest) {
     };
   });
 
-  const totalQuestions = FINAL_EXAM_BANK.length;
+  const totalQuestions = questionBank.length;
   const scorePercent =
     totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
-  const passed = scorePercent >= EXAM_PASSING_SCORE;
-  const certificateCode = passed ? generateCertificateCode() : null;
+  const passed = scorePercent >= eligibility.exam.passScorePct;
+  const issuesCertificate = passed && eligibility.exam.unlocksCertificate;
+  const certificateCode = issuesCertificate
+    ? generateCertificateCode(eligibility.exam.courseSlug)
+    : null;
   const nowIso = new Date().toISOString();
 
   try {
-    const { data: inserted, error: insertError } = await supabase
+    let insertedId = "";
+    const fullInsertRes = await supabase
       .from("exam_attempts")
       .insert({
         user_id: user.id,
-        course_slug: EXAM_COURSE_SLUG,
+        course_slug: eligibility.exam.courseSlug,
+        course_id: eligibility.exam.courseId,
+        exam_id: eligibility.exam.id,
+        exam_slug: eligibility.exam.slug,
         score_percent: scorePercent,
         correct_count: correctCount,
         total_questions: totalQuestions,
@@ -117,18 +167,60 @@ export async function POST(request: NextRequest) {
       .select("id")
       .single();
 
-    if (insertError) {
-      return NextResponse.json(
-        { error: `Could not record exam attempt: ${insertError.message}` },
-        { status: 500 }
-      );
+    if (fullInsertRes.error) {
+      // Gracefully fall back if migration 008 columns (exam_id/exam_slug/course_id) are not yet applied.
+      if (
+        fullInsertRes.error.code === "42703" ||
+        fullInsertRes.error.message.includes("exam_slug") ||
+        fullInsertRes.error.message.includes("exam_id") ||
+        fullInsertRes.error.message.includes("course_id")
+      ) {
+        const legacyInsertRes = await supabase
+          .from("exam_attempts")
+          .insert({
+            user_id: user.id,
+            course_slug: eligibility.exam.courseSlug,
+            score_percent: scorePercent,
+            correct_count: correctCount,
+            total_questions: totalQuestions,
+            passed,
+            domain_breakdown: domainBreakdown,
+            certificate_code: certificateCode,
+            completed_at: nowIso,
+          })
+          .select("id")
+          .single();
+
+        if (legacyInsertRes.error) {
+          return NextResponse.json(
+            {
+              error: `Could not record exam attempt: ${legacyInsertRes.error.message}`,
+            },
+            { status: 500 }
+          );
+        }
+        insertedId = legacyInsertRes.data.id;
+      } else {
+        return NextResponse.json(
+          {
+            error: `Could not record exam attempt: ${fullInsertRes.error.message}`,
+          },
+          { status: 500 }
+        );
+      }
+    } else {
+      insertedId = fullInsertRes.data.id;
     }
 
     const profileWriter = process.env.SUPABASE_SERVICE_ROLE_KEY
       ? createAdminClient()
       : supabase;
 
-    if (passed) {
+    if (
+      passed &&
+      eligibility.exam.unlocksCertificate &&
+      eligibility.exam.courseSlug === NETWORKING_COURSE_SLUG
+    ) {
       const { data: profileRow } = await profileWriter
         .from("profiles")
         .select("course_completed_at")
@@ -157,7 +249,12 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      attemptId: inserted.id,
+      attemptId: insertedId,
+      examSlug: eligibility.exam.slug,
+      examTitle: eligibility.exam.title,
+      courseSlug: eligibility.exam.courseSlug,
+      unlocksCertificate: eligibility.exam.unlocksCertificate,
+      passingScore: eligibility.exam.passScorePct,
       scorePercent,
       correctCount,
       totalQuestions,

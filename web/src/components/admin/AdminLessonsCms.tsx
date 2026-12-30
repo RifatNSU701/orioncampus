@@ -398,7 +398,7 @@ export function AdminLessonsCms({
                 <option key={mod.id} value={mod.id}>
                   [{getCourseBadge(mod.course_slug)}
                   {mod.course_slug === "complete-cybersecurity-mastery"
-                    ? ` Y${mod.year_number ?? 1}`
+                    ? ` C${mod.year_number ?? 1}`
                     : ""}
                   ] M{String(mod.module_number).padStart(2, "0")}: {mod.title}
                 </option>
@@ -458,7 +458,7 @@ export function AdminLessonsCms({
                             {mod.course_slug ===
                               "complete-cybersecurity-mastery" && (
                               <span className="text-[10px] text-[#64748B]">
-                                Y{mod.year_number ?? 1}
+                                C{mod.year_number ?? 1}
                               </span>
                             )}
                             <span>
@@ -565,7 +565,7 @@ export function AdminLessonsCms({
                       <option key={mod.id} value={mod.id}>
                         [{getCourseBadge(mod.course_slug)}
                         {mod.course_slug === "complete-cybersecurity-mastery"
-                          ? ` Y${mod.year_number ?? 1}`
+                          ? ` C${mod.year_number ?? 1}`
                           : ""}
                         ] M{String(mod.module_number).padStart(2, "0")} —{" "}
                         {mod.title}

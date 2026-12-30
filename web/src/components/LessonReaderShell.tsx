@@ -63,7 +63,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
             {isCyber && (
               <>
                 <span aria-hidden="true">/</span>
-                <span>Year {currentLesson.yearNumber}</span>
+                <span>Class {currentLesson.yearNumber}</span>
               </>
             )}
             <span aria-hidden="true">/</span>
@@ -79,7 +79,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
             <div className="flex flex-wrap items-center gap-2.5">
               {isCyber && (
                 <span className="inline-flex items-center rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 font-mono text-xs font-medium text-[#1B3B8C]">
-                  Year {currentLesson.yearNumber}
+                  Class {currentLesson.yearNumber}
                 </span>
               )}
               <span className="inline-flex items-center rounded border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-0.5 font-mono text-xs font-medium text-[#1B3B8C]">

@@ -285,7 +285,7 @@ export default function HomePage() {
                 Cybersecurity
               </h3>
               <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
-                1 Flagship Course &middot; 4 Years &middot; 64 Modules
+                1 Flagship Course &middot; 4 Classes &middot; 64 Modules
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#475569]">
                 Progress from Jr. Security Analyst fundamentals through Bug

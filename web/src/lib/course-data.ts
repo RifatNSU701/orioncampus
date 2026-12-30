@@ -2,17 +2,17 @@ import "server-only";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 import {
+  CYBERSECURITY_CLASS_META,
   CYBERSECURITY_COURSE_SLUG,
-  CYBERSECURITY_YEAR_META,
   NETWORKING_COURSE_SLUG,
-  type YearMilestoneMeta,
+  type ClassMilestoneMeta,
 } from "@/lib/course-constants";
 
 export {
+  CYBERSECURITY_CLASS_META,
   CYBERSECURITY_COURSE_SLUG,
-  CYBERSECURITY_YEAR_META,
   NETWORKING_COURSE_SLUG,
-  type YearMilestoneMeta,
+  type ClassMilestoneMeta,
 };
 
 export interface CourseTrackOption {

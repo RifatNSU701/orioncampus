@@ -8,7 +8,7 @@ import { CertificateView } from "@/components/exam/CertificateView";
 export const metadata: Metadata = {
   title: "Certificate of Mastery",
   description:
-    "View, verify, and print your OrionCampus Networking Mastery certificate.",
+    "View, verify, and print your official OrionCampus Course Mastery certificates.",
 };
 
 function CertificateLoading() {
@@ -21,7 +21,14 @@ function CertificateLoading() {
   );
 }
 
-async function CertificateContent() {
+async function CertificateContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ course?: string }>;
+}) {
+  const resolvedSearch = await searchParams;
+  const requestedCourseSlug = resolvedSearch.course?.trim().toLowerCase() ?? "";
+
   if (!isSupabaseConfigured()) {
     return (
       <section className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
@@ -48,8 +55,8 @@ async function CertificateContent() {
             Sign in to view your certificate
           </h1>
           <p className="mt-2 text-sm text-[#475569]">
-            Certificates are issued directly to signed-in learners who pass the
-            final exam with 75% or higher.
+            Certificates are issued directly to signed-in learners who pass a
+            Course Final Exam.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
@@ -62,7 +69,7 @@ async function CertificateContent() {
               href="/exam"
               className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-5 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
             >
-              Final Exam Details
+              Open Exam Center
             </Link>
           </div>
         </div>
@@ -70,7 +77,7 @@ async function CertificateContent() {
     );
   }
 
-  const [attemptRes, profileRes] = await Promise.all([
+  const [attemptsRes, coursesRes, profileRes] = await Promise.all([
     supabase
       .from("exam_attempts")
       .select("certificate_code, score_percent, completed_at, course_slug")
@@ -78,19 +85,45 @@ async function CertificateContent() {
       .eq("passed", true)
       .not("certificate_code", "is", null)
       .order("score_percent", { ascending: false })
-      .order("completed_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("full_name")
-      .eq("id", user.id)
-      .maybeSingle(),
+      .order("completed_at", { ascending: false }),
+    supabase.from("courses").select("slug, title"),
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
   ]);
 
-  const attempt = attemptRes.data;
+  const titleBySlug = new Map(
+    (coursesRes.data ?? []).map((c) => [c.slug, c.title])
+  );
 
-  if (attemptRes.error || !attempt || !attempt.certificate_code) {
+  // Deduplicate to highest-scoring earned certificate per course.
+  const bestByCourse = new Map<
+    string,
+    {
+      courseSlug: string;
+      courseTitle: string;
+      scorePercent: number;
+      issuedAt: string;
+      certificateCode: string;
+    }
+  >();
+
+  for (const row of attemptsRes.data ?? []) {
+    if (!row.certificate_code) continue;
+    if (!bestByCourse.has(row.course_slug)) {
+      bestByCourse.set(row.course_slug, {
+        courseSlug: row.course_slug,
+        courseTitle:
+          titleBySlug.get(row.course_slug) ??
+          "OrionCampus Flagship Course",
+        scorePercent: row.score_percent,
+        issuedAt: row.completed_at,
+        certificateCode: row.certificate_code,
+      });
+    }
+  }
+
+  const earnedCertificates = Array.from(bestByCourse.values());
+
+  if (attemptsRes.error || earnedCertificates.length === 0) {
     return (
       <section className="mx-auto w-full max-w-2xl px-4 py-16 sm:px-6">
         <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-8 text-center">
@@ -101,8 +134,8 @@ async function CertificateContent() {
             No certificate earned yet
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-            Pass the 30-question Networking Mastery Final Exam with a score of
-            75% or higher to unlock your printable, publicly verifiable
+            Unlock and pass a Course Final Exam (such as Networking Mastery or
+            Cybersecurity Mastery) to earn a printable, publicly verifiable
             OrionCampus certificate.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -110,13 +143,13 @@ async function CertificateContent() {
               href="/exam"
               className="rounded-md bg-[#1B3B8C] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] hover:bg-[#152E6E]"
             >
-              Take Final Exam
+              Open Exam Center
             </Link>
             <Link
-              href="/course"
+              href="/courses"
               className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-5 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
             >
-              Review Course
+              Browse Courses
             </Link>
           </div>
         </div>
@@ -124,24 +157,55 @@ async function CertificateContent() {
     );
   }
 
+  const selected =
+    earnedCertificates.find((c) => c.courseSlug === requestedCourseSlug) ??
+    earnedCertificates[0];
+
   const studentName =
     profileRes.data?.full_name?.trim() || "OrionCampus Graduate";
 
   return (
-    <CertificateView
-      studentName={studentName}
-      courseTitle="Complete Networking Mastery: Zero to Advanced"
-      scorePercent={attempt.score_percent}
-      issuedAt={attempt.completed_at}
-      certificateCode={attempt.certificate_code}
-    />
+    <div>
+      {earnedCertificates.length > 1 && (
+        <div className="no-print mx-auto mt-6 flex w-full max-w-5xl flex-wrap items-center gap-2 px-4 sm:px-6 lg:px-8">
+          <span className="mr-1 text-xs font-semibold tracking-wider text-[#64748B] uppercase">
+            Your Credentials:
+          </span>
+          {earnedCertificates.map((cert) => (
+            <Link
+              key={cert.courseSlug}
+              href={`/certificate?course=${encodeURIComponent(cert.courseSlug)}`}
+              className={`rounded-full border px-3.5 py-1 text-xs font-medium transition-colors ${
+                cert.courseSlug === selected.courseSlug
+                  ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                  : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40"
+              }`}
+            >
+              {cert.courseTitle}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <CertificateView
+        studentName={studentName}
+        courseTitle={selected.courseTitle}
+        scorePercent={selected.scorePercent}
+        issuedAt={selected.issuedAt}
+        certificateCode={selected.certificateCode}
+      />
+    </div>
   );
 }
 
-export default function CertificatePage() {
+export default function CertificatePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ course?: string }>;
+}) {
   return (
     <Suspense fallback={<CertificateLoading />}>
-      <CertificateContent />
+      <CertificateContent searchParams={searchParams} />
     </Suspense>
   );
 }

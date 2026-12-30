@@ -2,57 +2,38 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { NavbarAuth } from "@/components/NavbarAuth";
 
 const navItems = [
-  { href: "/course", label: "Networking", track: "networking" as const },
-  {
-    href: "/course?track=cybersecurity",
-    label: "Cybersecurity",
-    track: "cybersecurity" as const,
-  },
-  { href: "/topics", label: "Topics", track: null },
-  { href: "/labs", label: "Labs", track: null },
-  { href: "/interview-prep", label: "Interviews", track: null },
-  { href: "/exam", label: "Exam", track: null },
+  { href: "/courses", label: "Courses" },
+  { href: "/topics", label: "Topics" },
+  { href: "/labs", label: "Labs" },
+  { href: "/interview-prep", label: "Interviews" },
+  { href: "/exam", label: "Exam" },
 ];
 
-function isNavItemActive(
-  item: (typeof navItems)[number],
-  pathname: string,
-  trackParam: string | null
-): boolean {
-  if (item.track === "cybersecurity") {
+function isNavItemActive(href: string, pathname: string): boolean {
+  if (href === "/courses") {
     return (
-      pathname === "/course" &&
-      (trackParam === "cybersecurity" ||
-        trackParam === "complete-cybersecurity-mastery")
+      pathname === "/courses" ||
+      pathname.startsWith("/courses/") ||
+      pathname === "/course" ||
+      pathname.startsWith("/course/")
     );
   }
-  if (item.track === "networking") {
-    if (pathname === "/course") {
-      return (
-        trackParam !== "cybersecurity" &&
-        trackParam !== "complete-cybersecurity-mastery"
-      );
-    }
-    return pathname.startsWith("/course/");
-  }
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function DesktopNavLinks() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const trackParam = searchParams.get("track");
 
   return (
     <>
       {navItems.map((item) => {
-        const isActive = isNavItemActive(item, pathname, trackParam);
+        const isActive = isNavItemActive(item.href, pathname);
 
         return (
           <Link
@@ -90,13 +71,11 @@ function DesktopNavFallback() {
 
 function MobileNavLinks({ onNavigate }: { onNavigate: () => void }) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const trackParam = searchParams.get("track");
 
   return (
     <>
       {navItems.map((item) => {
-        const isActive = isNavItemActive(item, pathname, trackParam);
+        const isActive = isNavItemActive(item.href, pathname);
 
         return (
           <Link
@@ -133,7 +112,7 @@ export function Navbar() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-4 md:flex lg:gap-6"
+          className="hidden items-center gap-7 md:flex lg:gap-8"
         >
           <Suspense fallback={<DesktopNavFallback />}>
             <DesktopNavLinks />
