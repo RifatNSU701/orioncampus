@@ -9,7 +9,8 @@ import { TopicReadTracker } from "@/components/TopicReadTracker";
 
 export const metadata: Metadata = {
   title: "Topic Guide",
-  description: "Plain-English Networking reference guide on OrionCampus.",
+  description:
+    "Plain-English Networking and Cybersecurity reference guide on OrionCampus.",
 };
 
 function TopicLoadingState() {
@@ -73,7 +74,16 @@ async function TopicDetailContent({
       {/* Header */}
       <header className="mt-5 border-b border-[#E2E8F0] pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${
+                topic.sectorSlug === "cybersecurity"
+                  ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                  : "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+              }`}
+            >
+              {topic.sectorName}
+            </span>
             {topic.tags.map((tag) => (
               <span
                 key={tag}
@@ -120,7 +130,8 @@ async function TopicDetailContent({
                     : ""}
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-[#0F172A]">
-                  {topic.relatedLessonTitle || "Open the full Networking lesson"}
+                  {topic.relatedLessonTitle ||
+                    `Open the full ${topic.sectorName} lesson`}
                 </p>
               </div>
             </div>

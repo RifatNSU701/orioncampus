@@ -1,53 +1,140 @@
-export type InterviewRole =
+import { CYBER_INTERVIEW_BANK } from "./interview-bank-cyber";
+
+export type InterviewSector = "networking" | "cybersecurity";
+
+export type NetworkingInterviewRole =
   | "junior-network-engineer"
   | "noc-engineer"
   | "ccna-enterprise"
   | "mikrotik-isp";
 
+export type CybersecurityInterviewRole =
+  | "soc-analyst"
+  | "appsec-bug-bounty"
+  | "pentester-red-team"
+  | "cloud-security-architect";
+
+export type InterviewRole = NetworkingInterviewRole | CybersecurityInterviewRole;
+
 export type InterviewDifficulty = "Foundational" | "Intermediate" | "Scenario";
 
 export interface InterviewQuestion {
   id: string;
+  sector?: InterviewSector;
   role: InterviewRole;
   difficulty: InterviewDifficulty;
   question: string;
   modelAnswer: string;
+  keyTalkingPoints?: string[];
   deepDive: string;
   followUpTrap: string;
   relatedLessonSlug: string;
 }
 
-export const INTERVIEW_ROLE_META: Record<
-  InterviewRole,
+export const INTERVIEW_SECTOR_META: Record<
+  InterviewSector,
   { label: string; shortLabel: string; description: string }
 > = {
+  networking: {
+    label: "Networking",
+    shortLabel: "Networking",
+    description:
+      "40 plain-English questions for Junior NetEng, NOC L1/L2, CCNA Enterprise, and MikroTik ISP roles.",
+  },
+  cybersecurity: {
+    label: "Cybersecurity",
+    shortLabel: "Cybersecurity",
+    description:
+      "40 plain-English questions for SOC & IR, AppSec & Bug Bounty, Pentest & Red Team, and Cloud Security Architect roles.",
+  },
+};
+
+export const INTERVIEW_ROLE_META: Record<
+  InterviewRole,
+  {
+    sector: InterviewSector;
+    label: string;
+    shortLabel: string;
+    description: string;
+  }
+> = {
   "junior-network-engineer": {
+    sector: "networking",
     label: "Junior Network Engineer",
     shortLabel: "Junior NetEng",
     description:
       "Core OSI/TCP-IP troubleshooting, addressing, DHCP, DNS, VLANs, and NAT fundamentals.",
   },
   "noc-engineer": {
+    sector: "networking",
     label: "NOC Engineer L1 / L2",
     shortLabel: "NOC L1 / L2",
     description:
       "Alert triage, link diagnostics, packet loss isolation, STP incidents, and calm escalation.",
   },
   "ccna-enterprise": {
+    sector: "networking",
     label: "CCNA & Enterprise Routing/Switching",
     shortLabel: "CCNA Enterprise",
     description:
       "OSPF, AD vs metric, HSRP failover, ACL placement, LACP EtherChannel, and AAA hardening.",
   },
   "mikrotik-isp": {
+    sector: "networking",
     label: "MikroTik & ISP Operations",
     shortLabel: "MikroTik & ISP",
     description:
       "PPPoE sessions, Simple Queue/PCQ/Queue Tree QoS, masquerade NAT, Multi-WAN, Hotspot, and hybrid designs.",
   },
+  "soc-analyst": {
+    sector: "cybersecurity",
+    label: "SOC Analyst & Incident Responder (Tier 1–2)",
+    shortLabel: "SOC & IR",
+    description:
+      "Windows/Sysmon logs, SIEM triage, MITRE ATT&CK, Sigma/YARA rules, packet hunting, DFIR, and Volatility.",
+  },
+  "appsec-bug-bounty": {
+    sector: "cybersecurity",
+    label: "Application Security & Bug Bounty Engineer",
+    shortLabel: "AppSec & Bounty",
+    description:
+      "SOP/CORS/CSP, SQLi, XSS/CSRF, IDOR, SSRF, race conditions, cache/smuggling flaws, and CVSS v4.0 reports.",
+  },
+  "pentester-red-team": {
+    sector: "cybersecurity",
+    label: "Penetration Tester & Red Team Specialist",
+    shortLabel: "Pentest & Red Team",
+    description:
+      "Scoping/RoE, exploit validation, Linux/Windows privesc, pivoting, Active Directory, ADCS, and purple teaming.",
+  },
+  "cloud-security-architect": {
+    sector: "cybersecurity",
+    label: "Cloud & Enterprise Security Architect",
+    shortLabel: "Cloud & Architect",
+    description:
+      "Shared responsibility, multi-cloud guardrails, Kubernetes, SBOM supply chain, Zero Trust, PQC, TEEs, AI/MCP, and GRC.",
+  },
 };
 
-export const INTERVIEW_BANK: InterviewQuestion[] = [
+export const INTERVIEW_ROLES_BY_SECTOR: Record<
+  InterviewSector,
+  InterviewRole[]
+> = {
+  networking: [
+    "junior-network-engineer",
+    "noc-engineer",
+    "ccna-enterprise",
+    "mikrotik-isp",
+  ],
+  cybersecurity: [
+    "soc-analyst",
+    "appsec-bug-bounty",
+    "pentester-red-team",
+    "cloud-security-architect",
+  ],
+};
+
+const NETWORKING_INTERVIEW_BANK: InterviewQuestion[] = [
   // =========================================================================
   // Role 1: Junior Network Engineer (10)
   // =========================================================================
@@ -623,4 +710,15 @@ export const INTERVIEW_BANK: InterviewQuestion[] = [
       "Follow-up: What specifically makes a cloud subnet Public instead of Private? Answer: Its Route Table points 0.0.0.0/0 to an Internet Gateway (IGW).",
     relatedLessonSlug: "m23-cloud-networking",
   },
+];
+
+export const INTERVIEW_BANK: InterviewQuestion[] = [
+  ...NETWORKING_INTERVIEW_BANK.map((q) => ({
+    ...q,
+    sector: "networking" as const,
+  })),
+  ...CYBER_INTERVIEW_BANK.map((q) => ({
+    ...q,
+    sector: "cybersecurity" as const,
+  })),
 ];

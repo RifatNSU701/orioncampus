@@ -1,6 +1,12 @@
 import "server-only";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
+export interface TopicSectorOption {
+  slug: string;
+  name: string;
+  count: number;
+}
+
 export interface TopicSummary {
   id: string;
   slug: string;
@@ -9,6 +15,8 @@ export interface TopicSummary {
   tags: string[];
   readCount: number;
   relatedLessonId: string | null;
+  sectorSlug: string;
+  sectorName: string;
 }
 
 export interface RecentTopicItem {
@@ -18,6 +26,8 @@ export interface RecentTopicItem {
   summary: string;
   tags: string[];
   lastReadAt: string;
+  sectorSlug: string;
+  sectorName: string;
 }
 
 export interface TopicLibraryData {
@@ -28,6 +38,7 @@ export interface TopicLibraryData {
   recentTopics: RecentTopicItem[];
   allTopics: TopicSummary[];
   availableTags: string[];
+  availableSectors: TopicSectorOption[];
 }
 
 export interface TopicDetailData {
@@ -45,6 +56,18 @@ function normalizeTags(raw: unknown): string[] {
   return raw.filter((item): item is string => typeof item === "string");
 }
 
+function sortSectorOptions(options: TopicSectorOption[]): TopicSectorOption[] {
+  const rank = (slug: string) => {
+    if (slug === "networking") return 0;
+    if (slug === "cybersecurity") return 1;
+    return 2;
+  };
+  return options.sort((a, b) => {
+    const r = rank(a.slug) - rank(b.slug);
+    return r !== 0 ? r : a.name.localeCompare(b.name);
+  });
+}
+
 export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
   if (!isSupabaseConfigured()) {
     return {
@@ -56,6 +79,7 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
       recentTopics: [],
       allTopics: [],
       availableTags: [],
+      availableSectors: [],
     };
   }
 
@@ -65,10 +89,16 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
       data: { user },
     } = await supabase.auth.getUser();
 
-    const { data: topicRows, error: topicsError } = await supabase
-      .from("topics")
-      .select("id, slug, title, summary, tags, read_count, related_lesson_id")
-      .order("read_count", { ascending: false });
+    const [{ data: sectorRows }, { data: topicRows, error: topicsError }] =
+      await Promise.all([
+        supabase.from("sectors").select("id, slug, name"),
+        supabase
+          .from("topics")
+          .select(
+            "id, sector_id, slug, title, summary, tags, read_count, related_lesson_id"
+          )
+          .order("read_count", { ascending: false }),
+      ]);
 
     if (topicsError) {
       return {
@@ -79,19 +109,45 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
         recentTopics: [],
         allTopics: [],
         availableTags: [],
+        availableSectors: [],
       };
     }
 
-    const allTopics: TopicSummary[] = (topicRows ?? []).map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      title: row.title,
-      summary: row.summary,
-      tags: normalizeTags(row.tags),
-      readCount: typeof row.read_count === "number" ? row.read_count : 0,
-      relatedLessonId: row.related_lesson_id ?? null,
-    }));
+    const sectorById = new Map<string, { slug: string; name: string }>();
+    for (const sec of sectorRows ?? []) {
+      sectorById.set(sec.id, { slug: sec.slug, name: sec.name });
+    }
 
+    const sectorCounts = new Map<string, TopicSectorOption>();
+    const allTopics: TopicSummary[] = (topicRows ?? []).map((row) => {
+      const sector = sectorById.get(row.sector_id) ?? {
+        slug: "networking",
+        name: "Networking",
+      };
+      const existing = sectorCounts.get(sector.slug);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        sectorCounts.set(sector.slug, {
+          slug: sector.slug,
+          name: sector.name,
+          count: 1,
+        });
+      }
+      return {
+        id: row.id,
+        slug: row.slug,
+        title: row.title,
+        summary: row.summary,
+        tags: normalizeTags(row.tags),
+        readCount: typeof row.read_count === "number" ? row.read_count : 0,
+        relatedLessonId: row.related_lesson_id ?? null,
+        sectorSlug: sector.slug,
+        sectorName: sector.name,
+      };
+    });
+
+    const availableSectors = sortSectorOptions(Array.from(sectorCounts.values()));
     const topicById = new Map(allTopics.map((topic) => [topic.id, topic]));
     const popularTopics = allTopics.slice(0, 8);
 
@@ -109,7 +165,7 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
         .select("topic_id, last_read_at")
         .eq("user_id", user.id)
         .order("last_read_at", { ascending: false })
-        .limit(6);
+        .limit(12);
 
       recentTopics = (readRows ?? [])
         .map((row) => {
@@ -122,6 +178,8 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
             summary: matched.summary,
             tags: matched.tags,
             lastReadAt: row.last_read_at,
+            sectorSlug: matched.sectorSlug,
+            sectorName: matched.sectorName,
           };
         })
         .filter((item): item is RecentTopicItem => item !== null);
@@ -135,6 +193,7 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
       recentTopics,
       allTopics,
       availableTags: Array.from(tagSet).sort((a, b) => a.localeCompare(b)),
+      availableSectors,
     };
   } catch (err) {
     return {
@@ -148,6 +207,7 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
       recentTopics: [],
       allTopics: [],
       availableTags: [],
+      availableSectors: [],
     };
   }
 }
@@ -162,17 +222,30 @@ export async function fetchTopicDetailData(
   try {
     const supabase = await createClient();
 
-    const { data: topicRow, error: topicError } = await supabase
-      .from("topics")
-      .select(
-        "id, slug, title, summary, content_markdown, tags, read_count, related_lesson_id"
-      )
-      .eq("slug", slug)
-      .maybeSingle();
+    const [{ data: sectorRows }, { data: topicRow, error: topicError }] =
+      await Promise.all([
+        supabase.from("sectors").select("id, slug, name"),
+        supabase
+          .from("topics")
+          .select(
+            "id, sector_id, slug, title, summary, content_markdown, tags, read_count, related_lesson_id"
+          )
+          .eq("slug", slug)
+          .maybeSingle(),
+      ]);
 
     if (topicError || !topicRow) {
       return null;
     }
+
+    const sectorById = new Map<string, { slug: string; name: string }>();
+    for (const sec of sectorRows ?? []) {
+      sectorById.set(sec.id, { slug: sec.slug, name: sec.name });
+    }
+    const topicSector = sectorById.get(topicRow.sector_id) ?? {
+      slug: "networking",
+      name: "Networking",
+    };
 
     const tags = normalizeTags(topicRow.tags);
 
@@ -205,21 +278,28 @@ export async function fetchTopicDetailData(
     if (tags.length > 0) {
       const { data: relatedRows } = await supabase
         .from("topics")
-        .select("id, slug, title, summary, tags, read_count, related_lesson_id")
+        .select(
+          "id, sector_id, slug, title, summary, tags, read_count, related_lesson_id"
+        )
         .neq("id", topicRow.id)
         .overlaps("tags", tags)
         .order("read_count", { ascending: false })
         .limit(3);
 
-      relatedTopics = (relatedRows ?? []).map((row) => ({
-        id: row.id,
-        slug: row.slug,
-        title: row.title,
-        summary: row.summary,
-        tags: normalizeTags(row.tags),
-        readCount: typeof row.read_count === "number" ? row.read_count : 0,
-        relatedLessonId: row.related_lesson_id ?? null,
-      }));
+      relatedTopics = (relatedRows ?? []).map((row) => {
+        const relSector = sectorById.get(row.sector_id) ?? topicSector;
+        return {
+          id: row.id,
+          slug: row.slug,
+          title: row.title,
+          summary: row.summary,
+          tags: normalizeTags(row.tags),
+          readCount: typeof row.read_count === "number" ? row.read_count : 0,
+          relatedLessonId: row.related_lesson_id ?? null,
+          sectorSlug: relSector.slug,
+          sectorName: relSector.name,
+        };
+      });
     }
 
     return {
@@ -233,6 +313,8 @@ export async function fetchTopicDetailData(
         readCount:
           typeof topicRow.read_count === "number" ? topicRow.read_count : 0,
         relatedLessonId: topicRow.related_lesson_id ?? null,
+        sectorSlug: topicSector.slug,
+        sectorName: topicSector.name,
         relatedLessonSlug,
         relatedLessonTitle,
         relatedModuleNumber,

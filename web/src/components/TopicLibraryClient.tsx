@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,14 +12,20 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import type { RecentTopicItem, TopicSummary } from "@/lib/topics-data";
+import type {
+  RecentTopicItem,
+  TopicSectorOption,
+  TopicSummary,
+} from "@/lib/topics-data";
 
 const GUEST_RECENT_KEY = "orioncampus_recent_topics";
 
 interface TopicLibraryClientProps {
   popularTopics: TopicSummary[];
+  allTopics: TopicSummary[];
   recentTopics: RecentTopicItem[];
   availableTags: string[];
+  availableSectors: TopicSectorOption[];
   isSignedIn: boolean;
 }
 
@@ -39,7 +45,9 @@ function formatRelativeDay(iso: string): string {
     target.getDate()
   ).getTime();
 
-  const diffDays = Math.round((startOfToday - startOfTarget) / (24 * 60 * 60 * 1000));
+  const diffDays = Math.round(
+    (startOfToday - startOfTarget) / (24 * 60 * 60 * 1000)
+  );
   if (diffDays <= 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 30) return `${diffDays} days ago`;
@@ -50,14 +58,25 @@ function formatRelativeDay(iso: string): string {
   }).format(target);
 }
 
+function sectorBadgeClasses(sectorSlug: string): string {
+  if (sectorSlug === "cybersecurity") {
+    return "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]";
+  }
+  return "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]";
+}
+
 export function TopicLibraryClient({
   popularTopics,
+  allTopics,
   recentTopics,
   availableTags,
+  availableSectors,
   isSignedIn,
 }: TopicLibraryClientProps) {
+  const [selectedSector, setSelectedSector] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [selectedTag, setSelectedTag] = useState<string>("");
+  const [showAllPopular, setShowAllPopular] = useState(false);
   const [results, setResults] = useState<TopicSummary[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
@@ -65,6 +84,43 @@ export function TopicLibraryClient({
   const abortRef = useRef<AbortController | null>(null);
 
   const isFiltering = query.trim().length > 0 || selectedTag.length > 0;
+
+  const topicBySlug = useMemo(() => {
+    const map = new Map<string, TopicSummary>();
+    for (const topic of allTopics) {
+      map.set(topic.slug, topic);
+    }
+    return map;
+  }, [allTopics]);
+
+  const sectorOptions = useMemo<TopicSectorOption[]>(() => {
+    const hasNet = availableSectors.some((s) => s.slug === "networking");
+    const hasCyber = availableSectors.some((s) => s.slug === "cybersecurity");
+    const list = [...availableSectors];
+    if (!hasNet) {
+      list.unshift({ slug: "networking", name: "Networking", count: 0 });
+    }
+    if (!hasCyber) {
+      list.push({ slug: "cybersecurity", name: "Cybersecurity", count: 0 });
+    }
+    return list;
+  }, [availableSectors]);
+
+  const sectorFilteredAll = useMemo(() => {
+    if (selectedSector === "all") return allTopics;
+    return allTopics.filter((topic) => topic.sectorSlug === selectedSector);
+  }, [allTopics, selectedSector]);
+
+  const sectorTags = useMemo(() => {
+    if (selectedSector === "all") return availableTags;
+    const set = new Set<string>();
+    for (const topic of sectorFilteredAll) {
+      for (const tag of topic.tags) {
+        set.add(tag);
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [availableTags, sectorFilteredAll, selectedSector]);
 
   useEffect(() => {
     if (isSignedIn) return;
@@ -85,7 +141,15 @@ export function TopicLibraryClient({
               typeof (item as RecentTopicItem).slug === "string" &&
               typeof (item as RecentTopicItem).title === "string"
           )
-          .slice(0, 6);
+          .map((item) => {
+            const live = topicBySlug.get(item.slug);
+            return {
+              ...item,
+              sectorSlug: item.sectorSlug || live?.sectorSlug || "networking",
+              sectorName: item.sectorName || live?.sectorName || "Networking",
+            };
+          })
+          .slice(0, 12);
 
         if (active) {
           setGuestRecent(clean);
@@ -99,7 +163,7 @@ export function TopicLibraryClient({
     return () => {
       active = false;
     };
-  }, [isSignedIn]);
+  }, [isSignedIn, topicBySlug]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -120,6 +184,7 @@ export function TopicLibraryClient({
         const params = new URLSearchParams();
         if (trimmed) params.set("q", trimmed);
         if (selectedTag) params.set("tag", selectedTag);
+        if (selectedSector !== "all") params.set("sector", selectedSector);
 
         const response = await fetch(`/api/topics/search?${params.toString()}`, {
           method: "GET",
@@ -151,7 +216,20 @@ export function TopicLibraryClient({
     }, 220);
 
     return () => clearTimeout(timer);
-  }, [query, selectedTag]);
+  }, [query, selectedTag, selectedSector]);
+
+  function handleSectorChange(nextSector: string) {
+    setSelectedSector(nextSector);
+    setShowAllPopular(false);
+    if (selectedTag && nextSector !== "all") {
+      const stillExists = allTopics.some(
+        (t) => t.sectorSlug === nextSector && t.tags.includes(selectedTag)
+      );
+      if (!stillExists) {
+        setSelectedTag("");
+      }
+    }
+  }
 
   function clearFilters() {
     abortRef.current?.abort();
@@ -162,12 +240,88 @@ export function TopicLibraryClient({
     setSearching(false);
   }
 
-  const displayedRecent = isSignedIn ? recentTopics : guestRecent;
+  const basePopular =
+    selectedSector === "all" && popularTopics.length > 0 && !showAllPopular
+      ? popularTopics
+      : sectorFilteredAll;
+  const displayedPopular = showAllPopular ? basePopular : basePopular.slice(0, 8);
+
+  const displayedRecent = useMemo(() => {
+    const source = isSignedIn ? recentTopics : guestRecent;
+    const filtered =
+      selectedSector === "all"
+        ? source
+        : source.filter((item) => item.sectorSlug === selectedSector);
+    return filtered.slice(0, 6);
+  }, [isSignedIn, recentTopics, guestRecent, selectedSector]);
+
+  const activeSectorLabel =
+    selectedSector === "all"
+      ? "All Sectors"
+      : (sectorOptions.find((s) => s.slug === selectedSector)?.name ??
+        selectedSector);
 
   return (
     <div className="space-y-8">
-      {/* Search Bar & Tag Filter Pills */}
+      {/* Sector Tabs, Search Bar & Tag Filter Pills */}
       <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5 sm:p-6">
+        <div
+          className="mb-4 flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-4"
+          role="tablist"
+          aria-label="Filter topics by sector"
+        >
+          <span className="mr-1 text-xs font-semibold tracking-wider text-[#64748B] uppercase">
+            Sector:
+          </span>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedSector === "all"}
+            onClick={() => handleSectorChange("all")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              selectedSector === "all"
+                ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                : "border-[#CBD5E1] bg-[#FAF9F6] text-[#334155] hover:border-[#94A3B8]"
+            }`}
+          >
+            <span>All</span>
+            <span
+              className={`font-mono text-[11px] tabular-nums ${
+                selectedSector === "all" ? "text-[#FFFFFF]/80" : "text-[#64748B]"
+              }`}
+            >
+              ({allTopics.length})
+            </span>
+          </button>
+
+          {sectorOptions.map((sec) => {
+            const active = selectedSector === sec.slug;
+            return (
+              <button
+                key={sec.slug}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleSectorChange(sec.slug)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                    : "border-[#CBD5E1] bg-[#FAF9F6] text-[#334155] hover:border-[#94A3B8]"
+                }`}
+              >
+                <span>{sec.name}</span>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    active ? "text-[#FFFFFF]/80" : "text-[#64748B]"
+                  }`}
+                >
+                  ({sec.count})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="relative">
           <Search
             className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-[#64748B]"
@@ -177,8 +331,8 @@ export function TopicLibraryClient({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search any networking topic: subnetting, OSPF, NAT, VLAN, DNS..."
-            aria-label="Search networking topics"
+            placeholder="Search networking or cybersecurity topics: subnetting, OSPF, TLS, XSS, SIEM..."
+            aria-label="Search reference topics"
             className="block w-full rounded-lg border border-[#CBD5E1] bg-[#FAF9F6] py-3 pr-11 pl-12 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1B3B8C] focus:bg-[#FFFFFF] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none sm:text-base"
           />
           {query && (
@@ -193,12 +347,12 @@ export function TopicLibraryClient({
           )}
         </div>
 
-        {availableTags.length > 0 && (
+        {sectorTags.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="mr-1 text-xs font-medium text-[#64748B]">
-              Topics:
+              Tags:
             </span>
-            {availableTags.slice(0, 14).map((tag) => {
+            {sectorTags.slice(0, 16).map((tag) => {
               const active = selectedTag === tag;
               return (
                 <button
@@ -237,7 +391,9 @@ export function TopicLibraryClient({
             <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
               {searching
                 ? "Searching topics..."
-                : `${results.length} matching ${results.length === 1 ? "topic" : "topics"}`}
+                : `${results.length} matching ${results.length === 1 ? "topic" : "topics"}${
+                    selectedSector !== "all" ? ` in ${activeSectorLabel}` : ""
+                  }`}
             </h2>
             <button
               type="button"
@@ -250,7 +406,10 @@ export function TopicLibraryClient({
 
           {searching ? (
             <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-sm text-[#475569]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#1B3B8C]" aria-hidden="true" />
+              <Loader2
+                className="h-4 w-4 animate-spin text-[#1B3B8C]"
+                aria-hidden="true"
+              />
               <span>Searching the Topic Library...</span>
             </div>
           ) : searchError ? (
@@ -260,11 +419,12 @@ export function TopicLibraryClient({
           ) : results.length === 0 ? (
             <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center">
               <p className="text-sm font-medium text-[#0F172A]">
-                No topics matched your search.
+                No topics matched your search
+                {selectedSector !== "all" ? ` in ${activeSectorLabel}` : ""}.
               </p>
               <p className="mt-1 text-xs text-[#475569]">
                 Try simpler keywords like &quot;subnet&quot;, &quot;DNS&quot;,
-                &quot;VLAN&quot;, or &quot;NAT&quot;.
+                &quot;TLS&quot;, &quot;XSS&quot;, or &quot;SIEM&quot;.
               </p>
             </div>
           ) : (
@@ -277,9 +437,18 @@ export function TopicLibraryClient({
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-serif text-lg font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C]">
-                        {topic.title}
-                      </h3>
+                      <div>
+                        <span
+                          className={`inline-block rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${sectorBadgeClasses(
+                            topic.sectorSlug
+                          )}`}
+                        >
+                          {topic.sectorName}
+                        </span>
+                        <h3 className="mt-2 font-serif text-lg font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C]">
+                          {topic.title}
+                        </h3>
+                      </div>
                       <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[#64748B] tabular-nums">
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                         {topic.readCount}
@@ -316,56 +485,98 @@ export function TopicLibraryClient({
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Most Popular Topics */}
           <section className="lg:col-span-7">
-            <div className="mb-4 flex items-center gap-2">
-              <TrendingUp
-                className="h-5 w-5 text-[#1B3B8C]"
-                aria-hidden="true"
-              />
-              <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
-                Most Popular Topics
-              </h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TrendingUp
+                  className="h-5 w-5 text-[#1B3B8C]"
+                  aria-hidden="true"
+                />
+                <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
+                  {selectedSector === "all"
+                    ? "Most Popular Topics"
+                    : `Most Popular in ${activeSectorLabel}`}
+                </h2>
+              </div>
+              <span className="font-mono text-xs text-[#64748B] tabular-nums">
+                {displayedPopular.length} of {sectorFilteredAll.length} shown
+              </span>
             </div>
 
-            <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
-              {popularTopics.map((topic, index) => (
-                <Link
-                  key={topic.id}
-                  href={`/topics/${topic.slug}`}
-                  className="group flex items-start gap-4 p-5 transition-colors hover:bg-[#FAF9F6]"
-                >
-                  <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[#E2E8F0] bg-[#FAF9F6] font-mono text-xs font-semibold text-[#1B3B8C] tabular-nums">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
+            {sectorFilteredAll.length === 0 ? (
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#475569]">
+                No topics are available in {activeSectorLabel} yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
+                {displayedPopular.map((topic, index) => (
+                  <Link
+                    key={topic.id}
+                    href={`/topics/${topic.slug}`}
+                    className="group flex items-start gap-4 p-5 transition-colors hover:bg-[#FAF9F6]"
+                  >
+                    <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-[#E2E8F0] bg-[#FAF9F6] font-mono text-xs font-semibold text-[#1B3B8C] tabular-nums">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="font-serif text-lg font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C]">
-                        {topic.title}
-                      </h3>
-                      <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-[#64748B] tabular-nums">
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        {topic.readCount} reads
-                      </span>
-                    </div>
-
-                    <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
-                      {topic.summary}
-                    </p>
-
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {topic.tags.slice(0, 4).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[10px] text-[#475569]"
-                        >
-                          {tag}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          {selectedSector === "all" && (
+                            <span
+                              className={`mb-1 inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${sectorBadgeClasses(
+                                topic.sectorSlug
+                              )}`}
+                            >
+                              {topic.sectorName}
+                            </span>
+                          )}
+                          <h3 className="font-serif text-lg font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C]">
+                            {topic.title}
+                          </h3>
+                        </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-[#64748B] tabular-nums">
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          {topic.readCount} reads
                         </span>
-                      ))}
+                      </div>
+
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                        {topic.summary}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {topic.tags.slice(0, 4).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[10px] text-[#475569]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
                     </div>
+                  </Link>
+                ))}
+
+                {sectorFilteredAll.length > 8 && (
+                  <div className="bg-[#FAF9F6] px-5 py-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPopular((prev) => !prev)}
+                      className="text-xs font-semibold text-[#1B3B8C] hover:text-[#152E6E]"
+                    >
+                      {showAllPopular
+                        ? "Show top 8 only"
+                        : `Browse all ${sectorFilteredAll.length} ${
+                            selectedSector === "all"
+                              ? "topics"
+                              : `${activeSectorLabel} topics`
+                          }`}
+                    </button>
                   </div>
-                </Link>
-              ))}
-            </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* Recently Read Topics */}
@@ -387,7 +598,9 @@ export function TopicLibraryClient({
                     />
                   </div>
                   <p className="mt-4 text-sm font-medium text-[#0F172A]">
-                    No recently read topics yet
+                    No recently read topics
+                    {selectedSector !== "all" ? ` in ${activeSectorLabel}` : ""}{" "}
+                    yet
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
                     Open any guide from the popular list or search bar to start
@@ -411,9 +624,20 @@ export function TopicLibraryClient({
                       className="group block p-5 transition-colors hover:bg-[#FAF9F6]"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <h3 className="text-sm font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C]">
-                          {item.title}
-                        </h3>
+                        <div className="min-w-0">
+                          {selectedSector === "all" && (
+                            <span
+                              className={`mb-1 inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${sectorBadgeClasses(
+                                item.sectorSlug
+                              )}`}
+                            >
+                              {item.sectorName}
+                            </span>
+                          )}
+                          <h3 className="text-sm font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C]">
+                            {item.title}
+                          </h3>
+                        </div>
                         <span
                           className="shrink-0 text-[11px] text-[#64748B]"
                           suppressHydrationWarning

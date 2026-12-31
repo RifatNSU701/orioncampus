@@ -8,7 +8,7 @@ import { TopicLibraryClient } from "@/components/TopicLibraryClient";
 export const metadata: Metadata = {
   title: "Topic Library",
   description:
-    "Searchable plain-English Networking guides covering IP addressing, subnetting, routing, VLANs, security, MikroTik, and cloud.",
+    "Searchable plain-English Networking and Cybersecurity reference guides covering IP addressing, routing, TLS, OWASP, SIEM, Active Directory, cloud, and AI security.",
 };
 
 function TopicsLoadingState() {
@@ -22,7 +22,8 @@ function TopicsLoadingState() {
           Loading Topic Library...
         </h1>
         <p className="mt-2 text-sm text-[#475569]">
-          Fetching popular Networking topics and your recent reading history.
+          Fetching popular Networking and Cybersecurity topics and your recent
+          reading history.
         </p>
       </div>
     </section>
@@ -71,8 +72,9 @@ async function TopicsLibraryContent() {
           Searchable Topic Library
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#475569]">
-          Quick, plain-English guides for everyday Networking questions, lab
-          checks, and interview prep—each linked back to its full course lesson.
+          Quick, plain-English guides for everyday Networking and Cybersecurity
+          questions, lab checks, and interview prep—each linked back to its full
+          course lesson.
         </p>
       </header>
 
@@ -83,13 +85,19 @@ async function TopicsLibraryContent() {
             <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs">
               supabase/migrations/003_topics_library_seed.sql
             </code>{" "}
+            and{" "}
+            <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs">
+              supabase/migrations/013_cybersecurity_topics_library_seed.sql
+            </code>{" "}
             in Supabase.
           </div>
         ) : (
           <TopicLibraryClient
             popularTopics={data.popularTopics}
+            allTopics={data.allTopics}
             recentTopics={data.recentTopics}
             availableTags={data.availableTags}
+            availableSectors={data.availableSectors}
             isSignedIn={data.isSignedIn}
           />
         )}

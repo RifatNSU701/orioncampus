@@ -12,17 +12,41 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const rawQuery = (searchParams.get("q") ?? "").trim();
   const rawTag = (searchParams.get("tag") ?? "").trim().toLowerCase();
+  const rawSector = (searchParams.get("sector") ?? "").trim().toLowerCase();
 
   try {
     const supabase = await createClient();
+
+    const { data: sectorRows } = await supabase
+      .from("sectors")
+      .select("id, slug, name");
+
+    const sectorById = new Map<string, { slug: string; name: string }>();
+    let filterSectorId: string | null = null;
+    for (const sec of sectorRows ?? []) {
+      sectorById.set(sec.id, { slug: sec.slug, name: sec.name });
+      if (rawSector && rawSector !== "all" && sec.slug.toLowerCase() === rawSector) {
+        filterSectorId = sec.id;
+      }
+    }
+
+    if (rawSector && rawSector !== "all" && !filterSectorId) {
+      return NextResponse.json({ topics: [] });
+    }
 
     const safeQuery = rawQuery.replace(/[,()%*\\]/g, " ").trim();
     const queryLower = safeQuery.toLowerCase();
 
     let baseQuery = supabase
       .from("topics")
-      .select("id, slug, title, summary, tags, read_count, related_lesson_id")
+      .select(
+        "id, sector_id, slug, title, summary, tags, read_count, related_lesson_id"
+      )
       .order("read_count", { ascending: false });
+
+    if (filterSectorId) {
+      baseQuery = baseQuery.eq("sector_id", filterSectorId);
+    }
 
     if (rawTag) {
       baseQuery = baseQuery.contains("tags", [rawTag]);
@@ -53,10 +77,16 @@ export async function GET(request: NextRequest) {
         tags: string[];
         readCount: number;
         relatedLessonId: string | null;
+        sectorSlug: string;
+        sectorName: string;
       }
     >();
 
     for (const row of primaryRows ?? []) {
+      const sector = sectorById.get(row.sector_id) ?? {
+        slug: "networking",
+        name: "Networking",
+      };
       merged.set(row.id, {
         id: row.id,
         slug: row.slug,
@@ -67,6 +97,8 @@ export async function GET(request: NextRequest) {
           : [],
         readCount: typeof row.read_count === "number" ? row.read_count : 0,
         relatedLessonId: row.related_lesson_id ?? null,
+        sectorSlug: sector.slug,
+        sectorName: sector.name,
       });
     }
 
@@ -74,8 +106,14 @@ export async function GET(request: NextRequest) {
     if (queryLower) {
       let tagQuery = supabase
         .from("topics")
-        .select("id, slug, title, summary, tags, read_count, related_lesson_id")
+        .select(
+          "id, sector_id, slug, title, summary, tags, read_count, related_lesson_id"
+        )
         .order("read_count", { ascending: false });
+
+      if (filterSectorId) {
+        tagQuery = tagQuery.eq("sector_id", filterSectorId);
+      }
 
       if (rawTag) {
         tagQuery = tagQuery.contains("tags", [rawTag]);
@@ -88,6 +126,10 @@ export async function GET(request: NextRequest) {
           ? row.tags.filter((item): item is string => typeof item === "string")
           : [];
         if (rowTags.some((tag) => tag.toLowerCase().includes(queryLower))) {
+          const sector = sectorById.get(row.sector_id) ?? {
+            slug: "networking",
+            name: "Networking",
+          };
           merged.set(row.id, {
             id: row.id,
             slug: row.slug,
@@ -96,6 +138,8 @@ export async function GET(request: NextRequest) {
             tags: rowTags,
             readCount: typeof row.read_count === "number" ? row.read_count : 0,
             relatedLessonId: row.related_lesson_id ?? null,
+            sectorSlug: sector.slug,
+            sectorName: sector.name,
           });
         }
       }

@@ -11,6 +11,7 @@ import {
   Clock,
   Eye,
   EyeOff,
+  ListChecks,
   RotateCcw,
   Search,
   Timer,
@@ -18,9 +19,12 @@ import {
 import {
   INTERVIEW_BANK,
   INTERVIEW_ROLE_META,
+  INTERVIEW_ROLES_BY_SECTOR,
+  INTERVIEW_SECTOR_META,
   type InterviewDifficulty,
   type InterviewQuestion,
   type InterviewRole,
+  type InterviewSector,
 } from "@/lib/interview-bank";
 
 const STORAGE_KEY = "orioncampus_interview_confident_v1";
@@ -37,22 +41,31 @@ function formatTimer(seconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-function pickMockQuestions(role: RoleFilter): InterviewQuestion[] {
+function getQuestionSector(question: InterviewQuestion): InterviewSector {
+  return question.sector ?? INTERVIEW_ROLE_META[question.role].sector;
+}
+
+function pickMockQuestions(
+  role: RoleFilter,
+  sector: InterviewSector
+): InterviewQuestion[] {
   const pool =
     role === "all"
-      ? [...INTERVIEW_BANK]
+      ? INTERVIEW_BANK.filter((q) => getQuestionSector(q) === sector)
       : INTERVIEW_BANK.filter((q) => q.role === role);
   // Fisher-Yates shuffle triggered only by explicit button click.
-  for (let i = pool.length - 1; i > 0; i -= 1) {
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
-    const tmp = pool[i];
-    pool[i] = pool[j];
-    pool[j] = tmp;
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
   }
-  return pool.slice(0, 5);
+  return copy.slice(0, 5);
 }
 
 export function InterviewPrepClient() {
+  const [sector, setSector] = useState<InterviewSector>("networking");
   const [mode, setMode] = useState<"study" | "mock">("study");
   const [confidentIds, setConfidentIds] = useState<string[]>([]);
 
@@ -64,7 +77,9 @@ export function InterviewPrepClient() {
   const [revealedIds, setRevealedIds] = useState<string[]>([]);
 
   // Mock Interview state
-  const [mockRole, setMockRole] = useState<RoleFilter>("junior-network-engineer");
+  const [mockRole, setMockRole] = useState<RoleFilter>(
+    INTERVIEW_ROLES_BY_SECTOR.networking[0]
+  );
   const [mockActive, setMockActive] = useState(false);
   const [mockFinished, setMockFinished] = useState(false);
   const [mockQuestions, setMockQuestions] = useState<InterviewQuestion[]>([]);
@@ -111,6 +126,22 @@ export function InterviewPrepClient() {
     return () => window.clearInterval(timer);
   }, [mockActive, mockFinished, mockAnswerRevealed, mockIndex]);
 
+  function handleSectorChange(nextSector: InterviewSector) {
+    if (nextSector === sector) return;
+    setSector(nextSector);
+    setRoleFilter("all");
+    setSearchQuery("");
+    setDifficultyFilter("all");
+    setMockRole(INTERVIEW_ROLES_BY_SECTOR[nextSector][0]);
+    setMockActive(false);
+    setMockFinished(false);
+    setMockQuestions([]);
+    setMockIndex(0);
+    setMockRatings({});
+    setMockAnswerRevealed(false);
+    setMockSecondsLeft(MOCK_DURATION_SECONDS);
+  }
+
   function persistConfident(nextIds: string[]) {
     setConfidentIds(nextIds);
     try {
@@ -135,9 +166,16 @@ export function InterviewPrepClient() {
     );
   }
 
+  const sectorQuestions = useMemo(
+    () => INTERVIEW_BANK.filter((q) => getQuestionSector(q) === sector),
+    [sector]
+  );
+
+  const sectorRoles = INTERVIEW_ROLES_BY_SECTOR[sector];
+
   const filteredQuestions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return INTERVIEW_BANK.filter((item) => {
+    return sectorQuestions.filter((item) => {
       if (roleFilter !== "all" && item.role !== roleFilter) return false;
       if (difficultyFilter !== "all" && item.difficulty !== difficultyFilter) {
         return false;
@@ -146,13 +184,18 @@ export function InterviewPrepClient() {
       return (
         item.question.toLowerCase().includes(q) ||
         item.modelAnswer.toLowerCase().includes(q) ||
-        item.deepDive.toLowerCase().includes(q)
+        item.deepDive.toLowerCase().includes(q) ||
+        (item.keyTalkingPoints ?? []).some((pt) => pt.toLowerCase().includes(q))
       );
     });
-  }, [roleFilter, difficultyFilter, searchQuery]);
+  }, [sectorQuestions, roleFilter, difficultyFilter, searchQuery]);
 
-  function startMockSession() {
-    const chosen = pickMockQuestions(mockRole);
+  function startMockSession(overrideRole?: RoleFilter) {
+    const targetRole = overrideRole ?? mockRole;
+    if (overrideRole) {
+      setMockRole(overrideRole);
+    }
+    const chosen = pickMockQuestions(targetRole, sector);
     setMockQuestions(chosen);
     setMockIndex(0);
     setMockRatings({});
@@ -185,33 +228,24 @@ export function InterviewPrepClient() {
     }
   }
 
-  const totalQuestions = INTERVIEW_BANK.length;
-  const confidentCount = confidentIds.length;
-  const readinessPct = Math.round((confidentCount / totalQuestions) * 100);
+  const sectorConfidentCount = sectorQuestions.filter((q) =>
+    confidentIds.includes(q.id)
+  ).length;
+  const sectorReadinessPct =
+    sectorQuestions.length > 0
+      ? Math.round((sectorConfidentCount / sectorQuestions.length) * 100)
+      : 0;
+
+  const totalConfidentAll = confidentIds.length;
+  const totalAll = INTERVIEW_BANK.length;
 
   const roleTabs: Array<{ key: RoleFilter; label: string; count: number }> = [
-    { key: "all", label: "All Roles", count: INTERVIEW_BANK.length },
-    {
-      key: "junior-network-engineer",
-      label: INTERVIEW_ROLE_META["junior-network-engineer"].label,
-      count: INTERVIEW_BANK.filter((q) => q.role === "junior-network-engineer")
-        .length,
-    },
-    {
-      key: "noc-engineer",
-      label: "NOC L1 / L2",
-      count: INTERVIEW_BANK.filter((q) => q.role === "noc-engineer").length,
-    },
-    {
-      key: "ccna-enterprise",
-      label: "CCNA Enterprise",
-      count: INTERVIEW_BANK.filter((q) => q.role === "ccna-enterprise").length,
-    },
-    {
-      key: "mikrotik-isp",
-      label: "MikroTik & ISP",
-      count: INTERVIEW_BANK.filter((q) => q.role === "mikrotik-isp").length,
-    },
+    { key: "all", label: "All Roles", count: sectorQuestions.length },
+    ...sectorRoles.map((roleKey) => ({
+      key: roleKey,
+      label: INTERVIEW_ROLE_META[roleKey].shortLabel,
+      count: sectorQuestions.filter((q) => q.role === roleKey).length,
+    })),
   ];
 
   const currentMockQuestion = mockQuestions[mockIndex];
@@ -222,10 +256,58 @@ export function InterviewPrepClient() {
     (q) => mockRatings[q.id] === "review"
   );
 
+  const sectorMeta = INTERVIEW_SECTOR_META[sector];
+  const searchPlaceholder =
+    sector === "cybersecurity"
+      ? "Search keywords: Sysmon, XSS, SSRF, Kerberos, SBOM, MCP..."
+      : "Search keywords: OSPF, ARP, PPPoE, ACL, DNS...";
+
   return (
     <div className="space-y-6">
       {/* Header & Readiness Tracker */}
       <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-9">
+        {/* Sector Selector */}
+        <div
+          className="mb-6 flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] pb-5"
+          role="tablist"
+          aria-label="Choose interview sector"
+        >
+          <span className="mr-1 text-xs font-semibold tracking-wider text-[#64748B] uppercase">
+            Sector:
+          </span>
+          {(["networking", "cybersecurity"] as InterviewSector[]).map(
+            (secKey) => {
+              const selected = sector === secKey;
+              const secCount = INTERVIEW_BANK.filter(
+                (q) => getQuestionSector(q) === secKey
+              ).length;
+              return (
+                <button
+                  key={secKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => handleSectorChange(secKey)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    selected
+                      ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                      : "border-[#CBD5E1] bg-[#FAF9F6] text-[#334155] hover:border-[#94A3B8]"
+                  }`}
+                >
+                  <span>{INTERVIEW_SECTOR_META[secKey].label}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      selected ? "text-[#FFFFFF]/80" : "text-[#64748B]"
+                    }`}
+                  >
+                    ({secCount})
+                  </span>
+                </button>
+              );
+            }
+          )}
+        </div>
+
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-8">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
@@ -233,37 +315,37 @@ export function InterviewPrepClient() {
               Career &amp; Interview Prep
             </span>
             <h1 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-              Networking Interview Question Bank
+              {sectorMeta.label} Interview Question Bank
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
-              Practice 40 practical questions written in clear, natural English
-              you can speak aloud in real Junior Network Engineer, NOC L1/L2,
-              CCNA Enterprise, and MikroTik ISP interviews.
+              {sectorMeta.description} Every answer is written in plain, natural
+              English you can speak out loud in real interviews.
             </p>
           </div>
 
           <div className="rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] p-5 lg:col-span-4">
             <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="text-[#475569] uppercase tracking-wider">
-                Readiness Tracker
+              <span className="tracking-wider text-[#475569] uppercase">
+                {sectorMeta.shortLabel} Readiness
               </span>
               <span className="font-mono text-[#0F172A] tabular-nums">
-                {readinessPct}%
+                {sectorReadinessPct}%
               </span>
             </div>
             <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
               <div
                 className={`h-full rounded-full transition-all ${
-                  readinessPct >= 100 ? "bg-[#15803D]" : "bg-[#1B3B8C]"
+                  sectorReadinessPct >= 100 ? "bg-[#15803D]" : "bg-[#1B3B8C]"
                 }`}
-                style={{ width: `${readinessPct}%` }}
+                style={{ width: `${sectorReadinessPct}%` }}
               />
             </div>
             <p className="mt-2 text-xs text-[#475569] tabular-nums">
-              {confidentCount} of {totalQuestions} Questions Marked Confident
+              {sectorConfidentCount} of {sectorQuestions.length} Marked Confident
             </p>
-            <p className="mt-1 text-[11px] text-[#64748B]">
-              Saved automatically in this browser.
+            <p className="mt-1 text-[11px] text-[#64748B] tabular-nums">
+              {totalConfidentAll} of {totalAll} across all sectors · saved in
+              this browser.
             </p>
           </div>
         </div>
@@ -338,7 +420,7 @@ export function InterviewPrepClient() {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search keywords: OSPF, ARP, PPPoE, ACL, DNS..."
+                  placeholder={searchPlaceholder}
                   aria-label="Search interview questions"
                   className="block w-full rounded-md border border-[#CBD5E1] bg-[#FAF9F6] py-2 pr-3.5 pl-10 text-sm text-[#0F172A] focus:border-[#1B3B8C] focus:bg-[#FFFFFF] focus:outline-none"
                 />
@@ -360,8 +442,8 @@ export function InterviewPrepClient() {
           </div>
 
           <p className="text-xs text-[#64748B] tabular-nums">
-            Showing {filteredQuestions.length} of {INTERVIEW_BANK.length}{" "}
-            interview questions
+            Showing {filteredQuestions.length} of {sectorQuestions.length}{" "}
+            {sectorMeta.shortLabel} interview questions
           </p>
 
           {/* Study Cards */}
@@ -450,6 +532,24 @@ export function InterviewPrepClient() {
                           </p>
                         </div>
 
+                        {item.keyTalkingPoints &&
+                          item.keyTalkingPoints.length > 0 && (
+                            <div className="rounded-lg border border-[#DBEAFE] bg-[#F1F5FD] p-4">
+                              <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#1B3B8C] uppercase">
+                                <ListChecks
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>Key Talking Points</span>
+                              </div>
+                              <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#0F172A]">
+                                {item.keyTalkingPoints.map((point) => (
+                                  <li key={point}>{point}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
                         <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
                           <p className="text-[11px] font-semibold tracking-wider text-[#475569] uppercase">
                             Deep Dive / Example
@@ -483,7 +583,7 @@ export function InterviewPrepClient() {
         /* Mock Interview End Summary */
         <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-9">
           <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-            Mock Interview Summary
+            Mock Interview Summary · {sectorMeta.shortLabel}
           </p>
           <h2 className="mt-2 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
             Confident on {mockConfidentCount} of {mockQuestions.length} questions
@@ -540,7 +640,7 @@ export function InterviewPrepClient() {
           <div className="mt-7 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={startMockSession}
+              onClick={() => startMockSession()}
               className="inline-flex items-center gap-2 rounded-md bg-[#1B3B8C] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] hover:bg-[#152E6E]"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -562,6 +662,9 @@ export function InterviewPrepClient() {
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 text-xs font-medium text-[#1B3B8C]">
                 {INTERVIEW_ROLE_META[currentMockQuestion.role].shortLabel}
+              </span>
+              <span className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2 py-0.5 text-[11px] font-medium text-[#475569]">
+                {currentMockQuestion.difficulty}
               </span>
               <span className="font-mono text-xs text-[#475569] tabular-nums">
                 Question {mockIndex + 1} of {mockQuestions.length}
@@ -611,6 +714,24 @@ export function InterviewPrepClient() {
                 </p>
               </div>
 
+              {currentMockQuestion.keyTalkingPoints &&
+                currentMockQuestion.keyTalkingPoints.length > 0 && (
+                  <div className="rounded-lg border border-[#DBEAFE] bg-[#F1F5FD] p-4">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#1B3B8C] uppercase">
+                      <ListChecks
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Key Talking Points</span>
+                    </div>
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#0F172A]">
+                      {currentMockQuestion.keyTalkingPoints.map((point) => (
+                        <li key={point}>{point}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
               <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
                 <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#334155]">
                   {currentMockQuestion.deepDive}
@@ -627,7 +748,7 @@ export function InterviewPrepClient() {
               </div>
 
               <div className="pt-2">
-                <p className="mb-2.5 text-xs font-semibold text-[#475569] uppercase tracking-wider">
+                <p className="mb-2.5 text-xs font-semibold tracking-wider text-[#475569] uppercase">
                   How well did you answer?
                 </p>
                 <div className="flex flex-wrap gap-3">
@@ -658,45 +779,44 @@ export function InterviewPrepClient() {
         /* Mock Interview Launcher */
         <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-9">
           <h2 className="font-serif text-2xl font-semibold text-[#0F172A]">
-            Start a 5-Question Timed Mock Interview
+            Start a 5-Question {sectorMeta.shortLabel} Mock Interview
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#475569]">
             Pick your target role. You get 90 seconds per question to answer out
-            loud, compare against our model response, and rate your confidence.
+            loud, compare against our model response and talking points, and
+            rate your confidence.
           </p>
 
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {(Object.keys(INTERVIEW_ROLE_META) as InterviewRole[]).map(
-              (roleKey) => {
-                const meta = INTERVIEW_ROLE_META[roleKey];
-                const selected = mockRole === roleKey;
-                return (
-                  <button
-                    key={roleKey}
-                    type="button"
-                    onClick={() => setMockRole(roleKey)}
-                    className={`rounded-lg border p-4 text-left transition-colors ${
-                      selected
-                        ? "border-[#1B3B8C] bg-[#EFF4FC]"
-                        : "border-[#E2E8F0] bg-[#FAF9F6] hover:border-[#CBD5E1]"
-                    }`}
-                  >
-                    <p className="text-sm font-semibold text-[#0F172A]">
-                      {meta.shortLabel}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#475569]">
-                      {meta.description}
-                    </p>
-                  </button>
-                );
-              }
-            )}
+            {sectorRoles.map((roleKey) => {
+              const meta = INTERVIEW_ROLE_META[roleKey];
+              const selected = mockRole === roleKey;
+              return (
+                <button
+                  key={roleKey}
+                  type="button"
+                  onClick={() => setMockRole(roleKey)}
+                  className={`rounded-lg border p-4 text-left transition-colors ${
+                    selected
+                      ? "border-[#1B3B8C] bg-[#EFF4FC]"
+                      : "border-[#E2E8F0] bg-[#FAF9F6] hover:border-[#CBD5E1]"
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-[#0F172A]">
+                    {meta.shortLabel}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                    {meta.description}
+                  </p>
+                </button>
+              );
+            })}
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={startMockSession}
+              onClick={() => startMockSession()}
               className="inline-flex items-center gap-2 rounded-md bg-[#1B3B8C] px-6 py-2.5 text-sm font-medium text-[#FFFFFF] hover:bg-[#152E6E]"
             >
               <Timer className="h-4 w-4" aria-hidden="true" />
@@ -704,20 +824,10 @@ export function InterviewPrepClient() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMockRole("all");
-                const chosen = pickMockQuestions("all");
-                setMockQuestions(chosen);
-                setMockIndex(0);
-                setMockRatings({});
-                setMockAnswerRevealed(false);
-                setMockSecondsLeft(MOCK_DURATION_SECONDS);
-                setMockFinished(false);
-                setMockActive(true);
-              }}
+              onClick={() => startMockSession("all")}
               className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2.5 text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
             >
-              Mixed Roles (Random 5)
+              Mixed {sectorMeta.shortLabel} Roles (Random 5)
             </button>
           </div>
         </section>
