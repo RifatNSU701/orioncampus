@@ -8,7 +8,15 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
-import { ANIMATION_META, type AnimationKey } from "@/lib/animation-map";
+import {
+  ANIMATION_META,
+  CYBER_ANIMATION_KEYS,
+  type AnimationKey,
+} from "@/lib/animation-map";
+import {
+  CYBER_STEPS_BY_KEY,
+  renderCyberScene,
+} from "@/components/labs/cyber-animation-scenes";
 
 interface VisualConceptAnimatorProps {
   animationKey: AnimationKey;
@@ -28,6 +36,7 @@ const SPEED_OPTIONS: Array<{ label: string; value: number }> = [
 ];
 
 const STEPS_BY_KEY: Record<AnimationKey, AnimationStep[]> = {
+  ...CYBER_STEPS_BY_KEY,
   packet_flow: [
     {
       headline: "Browser creates the web request",
@@ -1150,6 +1159,8 @@ export function VisualConceptAnimator({
         return renderAutomation(stepIndex);
       case "mikrotik_cloud":
         return renderMikrotikCloud(stepIndex);
+      default:
+        return renderCyberScene(animationKey, stepIndex);
     }
   }
 
@@ -1298,7 +1309,9 @@ export function VisualConceptAnimator({
         </p>
         <div className="mt-3.5">
           <span className="mb-1 block text-[10.5px] font-semibold tracking-wider text-[#64748B] uppercase">
-            What changed in the network
+            {CYBER_ANIMATION_KEYS.has(animationKey)
+              ? "What changed in this step"
+              : "What changed in the network"}
           </span>
           <div
             className={`inline-flex max-w-full items-center rounded-md border px-3 py-1.5 font-mono text-xs break-words ${deltaToneClass}`}

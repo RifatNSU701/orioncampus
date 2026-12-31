@@ -70,12 +70,15 @@ async function LabWorkbenchContent({
     typeof lab.config.animation_type === "string"
       ? lab.config.animation_type
       : null;
-  const animationKey = resolveAnimationKey(lab.moduleNumber, rawAnimType);
+  // Pass lab.slug so Cybersecurity M01-M64 labs map to their exact Class 1-4 diagrams
+  // (preferring the Cybersecurity key unless the lab explicitly chose an animation).
+  const animationKey = resolveAnimationKey(
+    lab.moduleNumber,
+    rawAnimType,
+    lab.slug
+  );
   const expandVisualByDefault =
     lab.labType === "subnetting" || lab.labType === "packet_flow";
-
-  const showVisualGuide =
-    lab.sectorSlug === "networking" || Boolean(rawAnimType);
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -138,13 +141,11 @@ async function LabWorkbenchContent({
           </div>
         </div>
 
-        {showVisualGuide && (
-          <VisualGuidePanel
-            animationKey={animationKey}
-            heading="Visual Guide: Watch How It Works"
-            defaultOpen={expandVisualByDefault}
-          />
-        )}
+        <VisualGuidePanel
+          animationKey={animationKey}
+          heading="Visual Guide: Watch How It Works"
+          defaultOpen={expandVisualByDefault}
+        />
       </div>
 
       <div className="mt-8">

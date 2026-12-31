@@ -1,4 +1,5 @@
 export type AnimationKey =
+  // Networking (8 existing — untouched)
   | "packet_flow"
   | "arp_resolution"
   | "vlan_trunking"
@@ -6,7 +7,16 @@ export type AnimationKey =
   | "dhcp_nat"
   | "acl_firewall"
   | "automation_sdn"
-  | "mikrotik_cloud";
+  | "mikrotik_cloud"
+  // Cybersecurity Classes 1-4 (8 new)
+  | "cia-threat-model"
+  | "tls-pki-handshake"
+  | "web-request-defense"
+  | "soc-siem-pipeline"
+  | "ad-identity-graph"
+  | "cloud-k8s-isolation"
+  | "memory-stack-defenses"
+  | "ai-llm-guardrail";
 
 export interface AnimationMeta {
   key: AnimationKey;
@@ -15,7 +25,19 @@ export interface AnimationMeta {
   badge: string;
 }
 
+export const CYBER_ANIMATION_KEYS: ReadonlySet<AnimationKey> = new Set([
+  "cia-threat-model",
+  "tls-pki-handshake",
+  "web-request-defense",
+  "soc-siem-pipeline",
+  "ad-identity-graph",
+  "cloud-k8s-isolation",
+  "memory-stack-defenses",
+  "ai-llm-guardrail",
+]);
+
 export const ANIMATION_META: Record<AnimationKey, AnimationMeta> = {
+  // Networking
   packet_flow: {
     key: "packet_flow",
     title: "How a Packet Wraps and Travels",
@@ -64,12 +86,84 @@ export const ANIMATION_META: Record<AnimationKey, AnimationMeta> = {
     subtitle: "Trace PPPoE, queue shaping, IGW, and NAT Gateway traffic end to end.",
     badge: "ISP & Cloud",
   },
+
+  // Cybersecurity Classes 1-4
+  "cia-threat-model": {
+    key: "cia-threat-model",
+    title: "Defense-in-Depth & Least-Privilege Layers",
+    subtitle: "Follow a request across perimeter, OS permissions, input checks, and audit logs.",
+    badge: "Class 1 · M01–M08",
+  },
+  "tls-pki-handshake": {
+    key: "tls-pki-handshake",
+    title: "TLS 1.3 Handshake & Hybrid ML-KEM",
+    subtitle: "Watch PKI verification and hybrid post-quantum key exchange open an AEAD tunnel.",
+    badge: "Class 1 · M09–M16",
+  },
+  "web-request-defense": {
+    key: "web-request-defense",
+    title: "Web Request Security Pipeline",
+    subtitle: "See SOP, CORS, CSP, CSRF tokens, prepared SQL, and SSRF allowlists protect backends.",
+    badge: "Class 2 · M17–M24",
+  },
+  "soc-siem-pipeline": {
+    key: "soc-siem-pipeline",
+    title: "SOC Telemetry & Incident Response Flow",
+    subtitle: "Trace endpoint logs through SIEM Sigma/YARA correlation to triage and recovery.",
+    badge: "Class 2 · M25–M32",
+  },
+  "ad-identity-graph": {
+    key: "ad-identity-graph",
+    title: "Kerberos Authentication & Tiered AD",
+    subtitle: "Follow TGT and Service Tickets while Tier 0 segmentation blocks lateral jumps.",
+    badge: "Class 3 · M33–M40",
+  },
+  "cloud-k8s-isolation": {
+    key: "cloud-k8s-isolation",
+    title: "Cloud IAM, Supply Chain & K8s Sandbox",
+    subtitle: "Move from Git commit through SBOM signing into isolated pods and least-privilege IAM.",
+    badge: "Class 3 · M41–M48",
+  },
+  "memory-stack-defenses": {
+    key: "memory-stack-defenses",
+    title: "Memory Layout & Hardware Protections",
+    subtitle: "Inspect stack frames, canaries, ASLR, DEP/NX non-executable pages, and TEE isolation.",
+    badge: "Class 4 · M49–M56",
+  },
+  "ai-llm-guardrail": {
+    key: "ai-llm-guardrail",
+    title: "AI/LLM Security & Governance Pipeline",
+    subtitle: "Separate untrusted text from control flow, enforce MCP policy gates, and log calls.",
+    badge: "Class 4 · M57–M64",
+  },
 };
+
+export function resolveCyberAnimationByModule(moduleNumber: number): AnimationKey {
+  if (moduleNumber <= 8) return "cia-threat-model";
+  if (moduleNumber <= 16) return "tls-pki-handshake";
+  if (moduleNumber <= 24) return "web-request-defense";
+  if (moduleNumber <= 32) return "soc-siem-pipeline";
+  if (moduleNumber <= 40) return "ad-identity-graph";
+  if (moduleNumber <= 48) return "cloud-k8s-isolation";
+  if (moduleNumber <= 56) return "memory-stack-defenses";
+  return "ai-llm-guardrail";
+}
+
+function parseCyberModuleFromSlug(slug?: string | null): number | null {
+  if (typeof slug !== "string") return null;
+  const normalized = slug.trim().toLowerCase();
+  const match = normalized.match(/^(?:lab-)?cyber-m(\d{2})-/);
+  if (!match) return null;
+  const num = Number.parseInt(match[1], 10);
+  return Number.isFinite(num) && num >= 1 && num <= 64 ? num : null;
+}
 
 export function resolveAnimationKey(
   moduleNumber?: number | null,
-  configAnimationType?: string | null
+  configAnimationType?: string | null,
+  slug?: string | null
 ): AnimationKey {
+  // 1. Honor explicit config override (supports both Networking & Cybersecurity keys)
   if (typeof configAnimationType === "string") {
     const normalized = configAnimationType.trim().toLowerCase();
     switch (normalized) {
@@ -91,11 +185,42 @@ export function resolveAnimationKey(
       case "mikrotik_cloud":
       case "pppoe_nat":
         return "mikrotik_cloud";
+      case "cia-threat-model":
+      case "cia_threat_model":
+        return "cia-threat-model";
+      case "tls-pki-handshake":
+      case "tls_pki_handshake":
+        return "tls-pki-handshake";
+      case "web-request-defense":
+      case "web_request_defense":
+        return "web-request-defense";
+      case "soc-siem-pipeline":
+      case "soc_siem_pipeline":
+        return "soc-siem-pipeline";
+      case "ad-identity-graph":
+      case "ad_identity_graph":
+        return "ad-identity-graph";
+      case "cloud-k8s-isolation":
+      case "cloud_k8s_isolation":
+        return "cloud-k8s-isolation";
+      case "memory-stack-defenses":
+      case "memory_stack_defenses":
+        return "memory-stack-defenses";
+      case "ai-llm-guardrail":
+      case "ai_llm_guardrail":
+        return "ai-llm-guardrail";
       default:
         break;
     }
   }
 
+  // 2. Cybersecurity lesson or lab slug (M01-M64)
+  const cyberModuleNum = parseCyberModuleFromSlug(slug);
+  if (cyberModuleNum !== null) {
+    return resolveCyberAnimationByModule(cyberModuleNum);
+  }
+
+  // 3. Existing Networking module mapping (100% preserved)
   if (typeof moduleNumber === "number" && Number.isFinite(moduleNumber)) {
     if (moduleNumber <= 2) return "packet_flow";
     if (moduleNumber === 3) return "arp_resolution";

@@ -107,17 +107,19 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
             <LessonMarkdown content={currentLesson.contentMarkdown} />
           </div>
 
-          {/* Collapsible Interactive Visual Explainer (Networking visual engine) */}
-          {!isCyber && (
-            <div className="mt-6">
-              <VisualGuidePanel
-                animationKey={resolveAnimationKey(currentLesson.moduleNumber)}
-                heading="Interactive Visual Explainer"
-                description="Step through an animated diagram of this module's core concept in plain English."
-                defaultOpen={false}
-              />
-            </div>
-          )}
+          {/* Collapsible Interactive Visual Explainer (All Networking & Cybersecurity modules) */}
+          <div className="mt-6">
+            <VisualGuidePanel
+              animationKey={resolveAnimationKey(
+                currentLesson.moduleNumber,
+                null,
+                currentLesson.slug
+              )}
+              heading="Interactive Visual Explainer"
+              description="Step through an animated diagram of this module's core concept in plain English."
+              defaultOpen={false}
+            />
+          </div>
 
           {/* Key Takeaways Card */}
           {currentLesson.keyTakeaways.length > 0 && (
