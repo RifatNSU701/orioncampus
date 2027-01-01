@@ -6,6 +6,15 @@ import {
   ISAD_COURSE_SLUG,
   NETWORKING_COURSE_SLUG,
 } from "@/lib/course-constants";
+import {
+  calculateCourseGradebook,
+  type AssessmentDefinition,
+  type AssessmentSession,
+  type AssessmentSessionStatus,
+  type AssessmentType,
+  type RetakeRequest,
+  type RetakeRequestStatus,
+} from "@/lib/gradebook";
 
 export interface AdminDashboardStats {
   totalUsers: number;
@@ -33,6 +42,15 @@ export interface AdminCourseProgress {
   exams_passed: number;
   evaluation_completed: boolean;
   evaluation_submitted_at: string | null;
+  weighted_module_score: number;
+  weighted_lab_score: number;
+  weighted_final_score: number;
+  weighted_total_score: number;
+  weighted_passed: boolean;
+  certificate_code: string | null;
+  certificate_issued_by_admin: boolean;
+  certificate_issued_at: string | null;
+  certificate_admin_reason: string | null;
 }
 
 export interface AdminExamAttemptRow {
@@ -97,6 +115,8 @@ export interface AdminDashboardPayload {
   examAttempts: AdminExamAttemptRow[];
   auditLogs: AdminAuditLogRow[];
   profileSchemaReady: boolean;
+  assessmentSchemaReady: boolean;
+  pendingRetakeCount: number;
 }
 
 interface RawProfile {
@@ -234,6 +254,10 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     evaluationsRes,
     examAttemptsPrimaryRes,
     auditLogsRes,
+    assessmentDefsRes,
+    assessmentSessionsPage,
+    retakeRequestsRes,
+    certificatesRes,
   ] = await Promise.all([
     supabaseAdmin
       .from("courses")
@@ -287,6 +311,47 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
       .select("id, admin_id, target_user_id, action, details, created_at")
       .order("created_at", { ascending: false })
       .limit(100),
+    supabaseAdmin
+      .from("assessment_definitions")
+      .select(
+        "id, course_id, module_id, lab_id, exam_id, slug, title, assessment_type, max_marks, passing_percentage, duration_minutes, max_base_attempts, created_at"
+      ),
+    fetchAllRows<{
+      id: string;
+      user_id: string;
+      assessment_id: string;
+      course_id: string;
+      set_id: string;
+      set_number: number;
+      attempt_number: number;
+      score_marks: number;
+      max_marks: number;
+      percentage: number;
+      passed: boolean;
+      status: string;
+      started_at: string;
+      expires_at: string;
+      submitted_at: string | null;
+      violation_count: number;
+      admin_reviewed: boolean;
+    }>((from, to) =>
+      supabaseAdmin
+        .from("assessment_sessions")
+        .select(
+          "id, user_id, assessment_id, course_id, set_id, set_number, attempt_number, score_marks, max_marks, percentage, passed, status, started_at, expires_at, submitted_at, violation_count, admin_reviewed"
+        )
+        .range(from, to)
+    ),
+    supabaseAdmin
+      .from("retake_requests")
+      .select(
+        "id, user_id, assessment_id, course_id, reason, status, extra_attempts_granted, admin_note, reviewed_by, reviewed_at, created_at"
+      ),
+    supabaseAdmin
+      .from("certificates")
+      .select(
+        "user_id, course_id, course_slug, certificate_code, issued_at, issued_by_admin, admin_issue_reason, final_weighted_score"
+      ),
   ]);
 
   if (profilesErrorMessage) throw new Error(profilesErrorMessage);
@@ -524,6 +589,121 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     };
   });
 
+  const assessmentSchemaReady =
+    !assessmentDefsRes.error &&
+    !assessmentSessionsPage.error &&
+    !retakeRequestsRes.error;
+
+  const defsByCourse = new Map<string, AssessmentDefinition[]>();
+  if (!assessmentDefsRes.error && assessmentDefsRes.data) {
+    for (const row of assessmentDefsRes.data) {
+      const def: AssessmentDefinition = {
+        id: String(row.id),
+        course_id: String(row.course_id),
+        module_id: typeof row.module_id === "string" ? row.module_id : null,
+        lab_id: typeof row.lab_id === "string" ? row.lab_id : null,
+        exam_id: typeof row.exam_id === "string" ? row.exam_id : null,
+        slug: String(row.slug),
+        title: String(row.title),
+        assessment_type: row.assessment_type as AssessmentType,
+        max_marks: Number(row.max_marks) || 0,
+        passing_percentage: Number(row.passing_percentage) || 60,
+        duration_minutes: Number(row.duration_minutes) || 0,
+        max_base_attempts: Number(row.max_base_attempts) || 3,
+        created_at: String(row.created_at ?? ""),
+      };
+      const list = defsByCourse.get(def.course_id) ?? [];
+      list.push(def);
+      defsByCourse.set(def.course_id, list);
+    }
+  }
+
+  const sessionsByUserCourse = new Map<string, AssessmentSession[]>();
+  if (!assessmentSessionsPage.error) {
+    for (const row of assessmentSessionsPage.data) {
+      const session: AssessmentSession = {
+        id: row.id,
+        user_id: row.user_id,
+        assessment_id: row.assessment_id,
+        course_id: row.course_id,
+        set_id: row.set_id,
+        set_number: Number(row.set_number) || 1,
+        attempt_number: Number(row.attempt_number) || 1,
+        question_order: [],
+        answers: {},
+        grading_breakdown: {},
+        score_marks: Number(row.score_marks) || 0,
+        max_marks: Number(row.max_marks) || 0,
+        percentage: Number(row.percentage) || 0,
+        passed: Boolean(row.passed),
+        status: (row.status as AssessmentSessionStatus) ?? "in_progress",
+        started_at: row.started_at,
+        expires_at: row.expires_at,
+        submitted_at: row.submitted_at,
+        violation_count: Number(row.violation_count) || 0,
+        violations: [],
+        admin_reviewed: Boolean(row.admin_reviewed),
+        admin_notes: null,
+      };
+      const key = `${row.user_id}:${row.course_id}`;
+      const list = sessionsByUserCourse.get(key) ?? [];
+      list.push(session);
+      sessionsByUserCourse.set(key, list);
+    }
+  }
+
+  const retakesByUserCourse = new Map<string, RetakeRequest[]>();
+  let pendingRetakeCount = 0;
+  if (!retakeRequestsRes.error && retakeRequestsRes.data) {
+    for (const row of retakeRequestsRes.data) {
+      if (row.status === "pending") pendingRetakeCount += 1;
+      const req: RetakeRequest = {
+        id: String(row.id),
+        user_id: String(row.user_id),
+        assessment_id: String(row.assessment_id),
+        course_id: String(row.course_id),
+        reason: String(row.reason ?? ""),
+        status: (row.status as RetakeRequestStatus) ?? "pending",
+        extra_attempts_granted: Number(row.extra_attempts_granted) || 0,
+        admin_note: typeof row.admin_note === "string" ? row.admin_note : null,
+        reviewed_by: typeof row.reviewed_by === "string" ? row.reviewed_by : null,
+        reviewed_at: typeof row.reviewed_at === "string" ? row.reviewed_at : null,
+        created_at: String(row.created_at ?? ""),
+      };
+      const key = `${req.user_id}:${req.course_id}`;
+      const list = retakesByUserCourse.get(key) ?? [];
+      list.push(req);
+      retakesByUserCourse.set(key, list);
+    }
+  }
+
+  const certByUserCourse = new Map<
+    string,
+    {
+      certificate_code: string;
+      issued_by_admin: boolean;
+      issued_at: string;
+      admin_issue_reason: string | null;
+    }
+  >();
+  if (!certificatesRes.error && certificatesRes.data) {
+    for (const row of certificatesRes.data) {
+      if (typeof row.certificate_code === "string" && row.certificate_code.trim()) {
+        const code = row.certificate_code.trim();
+        uniqueCertificates.add(code);
+        certByUserCourse.set(`${row.user_id}:${row.course_id}`, {
+          certificate_code: code,
+          issued_by_admin: Boolean(row.issued_by_admin),
+          issued_at: String(row.issued_at ?? ""),
+          admin_issue_reason:
+            typeof row.admin_issue_reason === "string"
+              ? row.admin_issue_reason
+              : null,
+        });
+      }
+    }
+  }
+
   const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   let activeUsers = 0;
   let suspendedUsers = 0;
@@ -571,6 +751,14 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
       const labsPassed = labAgg?.passedByCourse.get(course.id)?.size ?? 0;
       const evalKey = `${profile.id}:${course.id}`;
       const evalSubmittedAt = evaluationMap.get(evalKey) ?? null;
+      const gradebook = calculateCourseGradebook(
+        profile.id,
+        course.id,
+        defsByCourse.get(course.id) ?? [],
+        sessionsByUserCourse.get(evalKey) ?? [],
+        retakesByUserCourse.get(evalKey) ?? []
+      );
+      const issuedCert = certByUserCourse.get(evalKey) ?? null;
 
       return {
         course_id: course.id,
@@ -586,8 +774,23 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
         exams_passed: examAgg?.passedByCourse.get(course.id) ?? 0,
         evaluation_completed: Boolean(evalSubmittedAt),
         evaluation_submitted_at: evalSubmittedAt,
+        weighted_module_score: gradebook.moduleExams.weightedScore,
+        weighted_lab_score: gradebook.labAssessments.weightedScore,
+        weighted_final_score: gradebook.courseFinal.weightedScore,
+        weighted_total_score: gradebook.totalWeightedScore,
+        weighted_passed: gradebook.coursePassed,
+        certificate_code: issuedCert?.certificate_code ?? null,
+        certificate_issued_by_admin: issuedCert?.issued_by_admin ?? false,
+        certificate_issued_at: issuedCert?.issued_at ?? null,
+        certificate_admin_reason: issuedCert?.admin_issue_reason ?? null,
       };
     });
+
+    const userCertCodes = new Set<string>(examAgg?.certificateCodes ?? []);
+    for (const cp of courseProgress) {
+      if (cp.certificate_code) userCertCodes.add(cp.certificate_code);
+    }
+    const mergedCertCodes = Array.from(userCertCodes);
 
     totalModulesCompleted += userModulesCompleted;
 
@@ -620,8 +823,8 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
       best_exam_score: examAgg ? examAgg.bestScore : null,
       exams_passed: examAgg?.passedCount ?? 0,
       exam_attempts_count: examAgg?.attemptsCount ?? 0,
-      certificate_code: examAgg?.certificateCodes[0] ?? null,
-      certificate_codes: examAgg?.certificateCodes ?? [],
+      certificate_code: mergedCertCodes[0] ?? null,
+      certificate_codes: mergedCertCodes,
       course_progress: courseProgress,
     };
   });
@@ -682,5 +885,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     examAttempts,
     auditLogs,
     profileSchemaReady,
+    assessmentSchemaReady,
+    pendingRetakeCount,
   };
 }

@@ -17,6 +17,7 @@ import {
   Library,
   Lock,
   Network,
+  RotateCcw,
   Shield,
   ShieldCheck,
   Unlock,
@@ -34,6 +35,11 @@ import {
   getAllCourseExamsWithEligibility,
   type CourseExamsBundle,
 } from "@/lib/exam-eligibility";
+import {
+  loadStudentCourseGradebooks,
+  loadStudentRetakeRequests,
+  type StudentCourseGradebookPayload,
+} from "@/lib/assessment-queries";
 
 export const metadata: Metadata = {
   title: "Student Dashboard",
@@ -95,6 +101,7 @@ interface CourseProgressItem {
   nextLessonHref: string;
   nextLessonLabel: string;
   examBundle: CourseExamsBundle | null;
+  weightedGradebook: StudentCourseGradebookPayload | null;
 }
 
 function getInitials(name: string): string {
@@ -185,6 +192,8 @@ async function DashboardContent() {
     examAttemptsRes,
     enrollmentsRes,
     examBundles,
+    gradebookData,
+    retakeRequestsData,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -234,6 +243,8 @@ async function DashboardContent() {
       .select("course_id, status")
       .eq("user_id", user.id),
     getAllCourseExamsWithEligibility(user.id),
+    loadStudentCourseGradebooks(supabase, user.id),
+    loadStudentRetakeRequests(supabase, user.id),
   ]);
 
   let profile: ProfileSnapshot = {
@@ -336,6 +347,9 @@ async function DashboardContent() {
   const moduleById = new Map(allModules.map((m) => [m.id, m]));
   const labById = new Map(allLabs.map((l) => [l.id, l]));
   const bundleBySlug = new Map(examBundles.map((b) => [b.course.slug, b]));
+  const gradebookByCourseId = new Map(
+    gradebookData.courses.map((g) => [g.course.id, g])
+  );
   const enrollmentByCourseId = new Map<
     string,
     "enrolled" | "completed" | "dropped"
@@ -414,6 +428,7 @@ async function DashboardContent() {
       nextLessonHref,
       nextLessonLabel,
       examBundle: bundleBySlug.get(course.slug) ?? null,
+      weightedGradebook: gradebookByCourseId.get(course.id) ?? null,
     };
   });
 
@@ -438,7 +453,7 @@ async function DashboardContent() {
   const examsPassedCount = allExamStatuses.filter((e) => e.passed).length;
   const totalExamsCount = allExamStatuses.length;
 
-  // Deduplicate highest-scoring earned certificate per course.
+  // Deduplicate highest-scoring earned certificate per course (legacy + weighted assessments).
   const certByCourse = new Map<string, EarnedCertificate>();
   for (const row of examAttemptsRes.data ?? []) {
     if (!row.passed || !row.certificate_code) continue;
@@ -452,7 +467,19 @@ async function DashboardContent() {
       });
     }
   }
+  for (const g of gradebookData.courses) {
+    if (g.certificateCode && !certByCourse.has(g.course.slug)) {
+      certByCourse.set(g.course.slug, {
+        courseSlug: g.course.slug,
+        courseTitle: g.course.title,
+        scorePercent: g.gradebook.totalWeighted,
+        certificateCode: g.certificateCode,
+        issuedAt: "",
+      });
+    }
+  }
   const earnedCertificates = Array.from(certByCourse.values());
+  const retakeRequests = retakeRequestsData.requests;
 
   // Recently read topics.
   const recentTopics: RecentTopicRow[] = [];
@@ -780,6 +807,70 @@ async function DashboardContent() {
                     </p>
                   </div>
 
+                  {/* Live Weighted Grade Breakdown (Enrolled Courses) */}
+                  {(course.enrollmentStatus === "enrolled" ||
+                    course.enrollmentStatus === "completed") &&
+                    course.weightedGradebook?.schemaReady && (
+                      <div className="mt-4 rounded-lg border border-[#DBEAFE] bg-[#FAF9F6] p-3">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-semibold text-[#0F172A]">
+                            Weighted Grade
+                          </span>
+                          <span
+                            className={`font-mono font-semibold tabular-nums ${
+                              course.weightedGradebook.gradebook.passedCourse
+                                ? "text-[#15803D]"
+                                : "text-[#1B3B8C]"
+                            }`}
+                          >
+                            {course.weightedGradebook.gradebook.totalWeighted.toFixed(
+                              1
+                            )}
+                            % / 100%
+                          </span>
+                        </div>
+                        <div className="relative mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                          <div
+                            className={`h-full rounded-full ${
+                              course.weightedGradebook.gradebook.passedCourse
+                                ? "bg-[#15803D]"
+                                : "bg-[#1B3B8C]"
+                            }`}
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  0,
+                                  course.weightedGradebook.gradebook
+                                    .totalWeighted
+                                )
+                              )}%`,
+                            }}
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="absolute top-0 bottom-0 w-0.5 bg-[#0F172A]"
+                            style={{ left: "70%" }}
+                          />
+                        </div>
+                        <p className="mt-2 font-mono text-[10px] text-[#475569] tabular-nums">
+                          Modules{" "}
+                          {course.weightedGradebook.gradebook.moduleWeighted.toFixed(
+                            1
+                          )}
+                          %/45% &middot; Labs{" "}
+                          {course.weightedGradebook.gradebook.labWeighted.toFixed(
+                            1
+                          )}
+                          %/20% &middot; Final{" "}
+                          {course.weightedGradebook.gradebook.finalWeighted.toFixed(
+                            1
+                          )}
+                          %/35%
+                        </p>
+                      </div>
+                    )}
+
                   {/* Live Exam Unlock Status */}
                   <div
                     className={`mt-4 rounded-lg border p-3 text-xs ${
@@ -853,6 +944,80 @@ async function DashboardContent() {
           })}
         </div>
       </section>
+
+      {/* Retake Requests Section */}
+      {retakeRequests.length > 0 && (
+        <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+            <div className="flex items-center gap-2.5">
+              <RotateCcw
+                className="h-5 w-5 text-[#1B3B8C]"
+                aria-hidden="true"
+              />
+              <div>
+                <h2 className="font-serif text-xl font-semibold text-[#0F172A]">
+                  Extra Retake Requests
+                </h2>
+                <p className="text-xs text-[#475569]">
+                  Status updates for additional assessment attempts reviewed by
+                  OrionCampus Administration.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/exam"
+              className="text-xs font-semibold text-[#1B3B8C] hover:text-[#152E6E]"
+            >
+              Open Assessment Center
+            </Link>
+          </div>
+
+          <ul className="mt-4 divide-y divide-[#E2E8F0]">
+            {retakeRequests.map((req) => (
+              <li
+                key={req.id}
+                className="flex flex-col justify-between gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0F172A]">
+                    {req.assessmentTitle}
+                  </p>
+                  <p
+                    className="mt-0.5 text-xs text-[#64748B]"
+                    suppressHydrationWarning
+                  >
+                    {req.courseTitle} &middot; Submitted{" "}
+                    {formatShortDate(req.createdAt)}
+                  </p>
+                  {req.adminNote && (
+                    <p className="mt-1 text-xs text-[#475569]">
+                      Admin note: {req.adminNote}
+                    </p>
+                  )}
+                </div>
+
+                <div className="shrink-0">
+                  {req.status === "approved" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-semibold text-[#15803D]">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Approved (+{req.extraAttemptsGranted})
+                    </span>
+                  ) : req.status === "rejected" ? (
+                    <span className="inline-flex items-center rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                      Rejected
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-0.5 text-xs font-semibold text-[#B45309]">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      Pending Review
+                    </span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Earned Certificates Section */}
       <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6 sm:p-7">

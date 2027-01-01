@@ -15,17 +15,23 @@ import {
   ISAD_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import type { LessonDetailData } from "@/lib/course-data";
+import type { ContextualAssessmentBadge } from "@/lib/assessment-queries";
 import { resolveAnimationKey } from "@/lib/animation-map";
 import { LessonSidebar } from "@/components/LessonSidebar";
 import { LessonMarkdown } from "@/components/LessonMarkdown";
 import { LessonCompletionBar } from "@/components/LessonCompletionBar";
+import { ModuleAssessmentCard } from "@/components/ModuleAssessmentCard";
 import { VisualGuidePanel } from "@/components/labs/VisualGuidePanel";
 
 interface LessonReaderShellProps {
   data: LessonDetailData;
+  moduleAssessment?: ContextualAssessmentBadge | null;
 }
 
-export function LessonReaderShell({ data }: LessonReaderShellProps) {
+export function LessonReaderShell({
+  data,
+  moduleAssessment = null,
+}: LessonReaderShellProps) {
   const [completedIds, setCompletedIds] = useState<string[]>(
     data.completedLessonIds
   );
@@ -196,6 +202,11 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
                 </Link>
               </div>
             </div>
+          )}
+
+          {/* Contextual Module Assessment Card (Signed-In Students) */}
+          {data.isSignedIn && moduleAssessment && (
+            <ModuleAssessmentCard assessment={moduleAssessment} />
           )}
 
           {/* Guest Preview Notice on Module 1 */}

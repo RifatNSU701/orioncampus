@@ -15,6 +15,7 @@ import {
   Library,
   Loader2,
   RefreshCw,
+  RotateCcw,
   Search,
   Shield,
   ShieldCheck,
@@ -31,10 +32,12 @@ import { AdminLabsCms } from "@/components/admin/AdminLabsCms";
 import { AdminExamsTab } from "@/components/admin/AdminExamsTab";
 import { AdminAuditLogTab } from "@/components/admin/AdminAuditLogTab";
 import { AdminAnalyticsTab } from "@/components/admin/AdminAnalyticsTab";
+import { AdminRetakeRequestsTab } from "@/components/admin/AdminRetakeRequestsTab";
 import { AdminStudentDossierDrawer } from "@/components/admin/AdminStudentDossierDrawer";
 
 type AdminTabKey =
   | "students"
+  | "retakes"
   | "analytics"
   | "exams"
   | "lessons"
@@ -91,6 +94,9 @@ export function AdminDashboardClient({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTabKey>("students");
   const [data, setData] = useState<AdminDashboardPayload>(initialData);
+  const [livePendingRetakes, setLivePendingRetakes] = useState(
+    initialData.pendingRetakeCount
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>("all");
   const [refreshing, setRefreshing] = useState(false);
@@ -174,6 +180,9 @@ export function AdminDashboardClient({
       }
 
       setData(payload as AdminDashboardPayload);
+      setLivePendingRetakes(
+        (payload as AdminDashboardPayload).pendingRetakeCount ?? 0
+      );
       if (showFeedback) {
         setFeedback({
           type: "success",
@@ -307,12 +316,20 @@ export function AdminDashboardClient({
     label: string;
     icon: typeof Users;
     badge?: number;
+    badgeTone?: "amber";
   }> = [
     {
       key: "students",
       label: "Students",
       icon: Users,
       badge: data.stats.totalUsers,
+    },
+    {
+      key: "retakes",
+      label: "Retake Requests",
+      icon: RotateCcw,
+      badge: livePendingRetakes > 0 ? livePendingRetakes : undefined,
+      badgeTone: livePendingRetakes > 0 ? "amber" : undefined,
     },
     {
       key: "analytics",
@@ -393,6 +410,32 @@ export function AdminDashboardClient({
       </header>
 
       {/* Global Feedback Banner */}
+      {livePendingRetakes > 0 && (
+        <div
+          role="status"
+          className="mt-5 flex flex-col items-start justify-between gap-3 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-5 py-3.5 text-sm text-[#92400E] sm:flex-row sm:items-center"
+        >
+          <div className="flex items-center gap-2.5">
+            <AlertCircle
+              className="h-4 w-4 shrink-0 text-[#B45309]"
+              aria-hidden="true"
+            />
+            <span className="font-medium">
+              {livePendingRetakes} pending extra retake request
+              {livePendingRetakes === 1 ? "" : "s"} require administrative
+              review.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab("retakes")}
+            className="shrink-0 rounded-md bg-[#B45309] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#92400E]"
+          >
+            Review Queue
+          </button>
+        </div>
+      )}
+
       {feedback && (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
@@ -480,10 +523,14 @@ export function AdminDashboardClient({
               <span>{tab.label}</span>
               {typeof tab.badge === "number" && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                    selected
-                      ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
-                      : "bg-[#F1F5F9] text-[#475569]"
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
+                    tab.badgeTone === "amber"
+                      ? selected
+                        ? "bg-[#FEF3C7] text-[#92400E]"
+                        : "border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                      : selected
+                        ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
+                        : "bg-[#F1F5F9] text-[#475569]"
                   }`}
                 >
                   {tab.badge}
@@ -724,6 +771,18 @@ export function AdminDashboardClient({
               </table>
             </div>
           </div>
+        )}
+
+        {activeTab === "retakes" && (
+          <AdminRetakeRequestsTab
+            onMutated={(nextPending) => {
+              if (typeof nextPending === "number") {
+                setLivePendingRetakes(nextPending);
+              } else {
+                void refreshDashboard(false);
+              }
+            }}
+          />
         )}
 
         {activeTab === "analytics" && (

@@ -13,6 +13,7 @@ import {
   Terminal,
 } from "lucide-react";
 import type { LabListItem, LabType } from "@/lib/labs-data";
+import { AssessmentLaunchButton } from "@/components/AssessmentLaunchButton";
 
 type FilterKey = "all" | "simulators" | "cli_ctf" | "quizzes";
 type SectorFilterKey =
@@ -475,32 +476,75 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
                   </p>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
-                  <div className="text-xs text-[#64748B]">
-                    {lab.lessonSlug ? (
-                      <Link
-                        href={`/course/${lab.lessonSlug}`}
-                        className="font-medium text-[#475569] transition-colors hover:text-[#1B3B8C]"
-                      >
-                        Linked lesson: {lab.moduleTitle}
-                      </Link>
-                    ) : (
-                      <span>{lab.moduleTitle}</span>
-                    )}
-                    {isSignedIn && lab.attempt && (
-                      <span className="ml-2 font-mono text-[11px] text-[#334155] tabular-nums">
-                        &middot; Best {lab.attempt.score}%
-                      </span>
-                    )}
+                <div className="mt-6 space-y-3 border-t border-[#E2E8F0] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-[#64748B]">
+                      {lab.lessonSlug ? (
+                        <Link
+                          href={`/course/${lab.lessonSlug}`}
+                          className="font-medium text-[#475569] transition-colors hover:text-[#1B3B8C]"
+                        >
+                          Linked lesson: {lab.moduleTitle}
+                        </Link>
+                      ) : (
+                        <span>{lab.moduleTitle}</span>
+                      )}
+                      {isSignedIn && lab.attempt && (
+                        <span className="ml-2 font-mono text-[11px] text-[#334155] tabular-nums">
+                          &middot; Best {lab.attempt.score}%
+                        </span>
+                      )}
+                    </div>
+
+                    <Link
+                      href={`/labs/${lab.slug}`}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E] sm:text-sm"
+                    >
+                      <span>{passed ? "Review Lab" : "Launch Lab"}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
                   </div>
 
-                  <Link
-                    href={`/labs/${lab.slug}`}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E] sm:text-sm"
-                  >
-                    <span>{passed ? "Review Lab" : "Launch Lab"}</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
+                  {isSignedIn && lab.labAssessment && (
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] px-3.5 py-2.5">
+                      <div className="text-[11px] text-[#475569] tabular-nums">
+                        <span className="font-semibold text-[#0F172A]">
+                          Lab Assessment ({lab.labAssessment.maxMarks} Marks
+                          &middot; {lab.labAssessment.durationMinutes} Mins)
+                        </span>
+                        <span className="ml-2 font-mono text-[#334155]">
+                          {lab.labAssessment.usedAttempts > 0
+                            ? `${lab.labAssessment.bestMarks}/${lab.labAssessment.maxMarks}`
+                            : "Not attempted"}{" "}
+                          &middot; Attempts: {lab.labAssessment.usedAttempts}/
+                          {lab.labAssessment.allowedAttempts}
+                        </span>
+                      </div>
+
+                      <AssessmentLaunchButton
+                        assessmentId={lab.labAssessment.assessmentId}
+                        assessmentTitle={lab.labAssessment.title}
+                        courseTitle={lab.labAssessment.courseTitle}
+                        usedAttempts={lab.labAssessment.usedAttempts}
+                        allowedAttempts={lab.labAssessment.allowedAttempts}
+                        bestMarks={lab.labAssessment.bestMarks}
+                        maxMarks={lab.labAssessment.maxMarks}
+                        activeSessionId={lab.labAssessment.activeSessionId}
+                        pendingRetake={
+                          lab.labAssessment.latestRetakeRequest?.status ===
+                          "pending"
+                        }
+                        label={
+                          lab.labAssessment.activeSessionId
+                            ? "Resume Lab Exam"
+                            : lab.labAssessment.usedAttempts > 0
+                              ? "Retake Lab Exam"
+                              : `Lab Assessment (${lab.labAssessment.maxMarks} Marks)`
+                        }
+                        variant="compact"
+                      />
+                    </div>
+                  )}
                 </div>
               </article>
             );

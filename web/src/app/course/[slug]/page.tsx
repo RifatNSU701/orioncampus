@@ -15,6 +15,8 @@ import {
   ISAD_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import { fetchLessonDetailData } from "@/lib/course-data";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { loadModuleAssessmentBadge } from "@/lib/assessment-queries";
 import { LessonReaderShell } from "@/components/LessonReaderShell";
 
 export const metadata: Metadata = {
@@ -182,7 +184,25 @@ async function LessonContent({
     );
   }
 
-  return <LessonReaderShell data={data} />;
+  let moduleAssessment = null;
+  if (data.isSignedIn && isSupabaseConfigured()) {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      moduleAssessment = await loadModuleAssessmentBadge(
+        supabase,
+        user.id,
+        data.currentLesson.moduleId,
+        data.course?.title ?? "OrionCampus"
+      );
+    }
+  }
+
+  return (
+    <LessonReaderShell data={data} moduleAssessment={moduleAssessment} />
+  );
 }
 
 export default function LessonPage({

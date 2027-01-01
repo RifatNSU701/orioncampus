@@ -78,7 +78,7 @@ async function CertificateContent({
     );
   }
 
-  const [attemptsRes, coursesRes, profileRes] = await Promise.all([
+  const [attemptsRes, certsRes, coursesRes, profileRes] = await Promise.all([
     supabase
       .from("exam_attempts")
       .select("certificate_code, score_percent, completed_at, course_slug")
@@ -87,6 +87,13 @@ async function CertificateContent({
       .not("certificate_code", "is", null)
       .order("score_percent", { ascending: false })
       .order("completed_at", { ascending: false }),
+    supabase
+      .from("certificates")
+      .select(
+        "certificate_code, course_slug, score_percent, final_weighted_score, issued_at"
+      )
+      .eq("user_id", user.id)
+      .order("issued_at", { ascending: false }),
     supabase.from("courses").select("slug, title"),
     supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
   ]);
@@ -98,7 +105,7 @@ async function CertificateContent({
     ])
   );
 
-  // Deduplicate to highest-scoring earned certificate per course.
+  // Deduplicate to highest-scoring earned or admin-issued certificate per course.
   const bestByCourse = new Map<
     string,
     {
@@ -109,6 +116,25 @@ async function CertificateContent({
       certificateCode: string;
     }
   >();
+
+  if (!certsRes.error && certsRes.data) {
+    for (const row of certsRes.data) {
+      if (!row.certificate_code) continue;
+      if (!bestByCourse.has(row.course_slug)) {
+        const rawScore =
+          row.final_weighted_score ?? row.score_percent ?? 0;
+        bestByCourse.set(row.course_slug, {
+          courseSlug: row.course_slug,
+          courseTitle:
+            titleBySlug.get(row.course_slug) ??
+            "OrionCampus Flagship Course",
+          scorePercent: Number(rawScore) || 0,
+          issuedAt: row.issued_at,
+          certificateCode: row.certificate_code,
+        });
+      }
+    }
+  }
 
   for (const row of attemptsRes.data ?? []) {
     if (!row.certificate_code) continue;
@@ -127,7 +153,7 @@ async function CertificateContent({
 
   const earnedCertificates = Array.from(bestByCourse.values());
 
-  if (attemptsRes.error || earnedCertificates.length === 0) {
+  if ((attemptsRes.error && certsRes.error) || earnedCertificates.length === 0) {
     return (
       <section className="mx-auto w-full max-w-2xl px-4 py-16 sm:px-6">
         <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-8 text-center">

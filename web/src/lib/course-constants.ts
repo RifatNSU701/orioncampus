@@ -16,6 +16,12 @@ export function getStandardCourseTitle(
   return STANDARD_COURSE_TITLES[slug] ?? fallback?.trim() ?? slug;
 }
 
+export function getCourseTrackSlug(courseSlug: string): string {
+  if (courseSlug === CYBERSECURITY_COURSE_SLUG) return "cybersecurity";
+  if (courseSlug === ISAD_COURSE_SLUG) return ISAD_SECTOR_SLUG;
+  return "networking";
+}
+
 export interface ClassMilestoneMeta {
   classNumber: number;
   label: string;

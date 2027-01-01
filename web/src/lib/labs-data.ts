@@ -1,6 +1,10 @@
 import "server-only";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { getStandardCourseTitle } from "@/lib/course-constants";
+import {
+  loadLabAssessmentBadges,
+  type ContextualAssessmentBadge,
+} from "@/lib/assessment-queries";
 
 export type LabType =
   | "subnetting"
@@ -33,6 +37,7 @@ export interface LabListItem {
   sectorTitle: string;
   lessonSlug: string | null;
   attempt: LabAttemptSummary | null;
+  labAssessment?: ContextualAssessmentBadge | null;
 }
 
 export interface LabsHubData {
@@ -139,25 +144,33 @@ export async function fetchLabsHubData(): Promise<LabsHubData> {
 
     const moduleIds = Array.from(new Set(rawLabs.map((row) => row.module_id)));
 
-    const [modulesRes, lessonsRes, attemptsRes] = await Promise.all([
-      supabase
-        .from("modules")
-        .select(
-          "id, course_id, module_number, title, phase_title, courses(slug, title, sectors(slug, title, display_order))"
-        )
-        .in("id", moduleIds),
-      supabase
-        .from("lessons")
-        .select("module_id, slug, order_index")
-        .in("module_id", moduleIds)
-        .order("order_index", { ascending: true }),
-      user
-        ? supabase
-            .from("user_lab_attempts")
-            .select("lab_id, passed, score, attempts_count, last_attempted_at")
-            .eq("user_id", user.id)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+    const [modulesRes, lessonsRes, attemptsRes, assessmentBadgeMap] =
+      await Promise.all([
+        supabase
+          .from("modules")
+          .select(
+            "id, course_id, module_number, title, phase_title, courses(slug, title, sectors(slug, title, display_order))"
+          )
+          .in("id", moduleIds),
+        supabase
+          .from("lessons")
+          .select("module_id, slug, order_index")
+          .in("module_id", moduleIds)
+          .order("order_index", { ascending: true }),
+        user
+          ? supabase
+              .from("user_lab_attempts")
+              .select("lab_id, passed, score, attempts_count, last_attempted_at")
+              .eq("user_id", user.id)
+          : Promise.resolve({ data: [], error: null }),
+        user
+          ? loadLabAssessmentBadges(
+              supabase,
+              user.id,
+              rawLabs.map((row) => row.id)
+            )
+          : Promise.resolve(new Map<string, ContextualAssessmentBadge>()),
+      ]);
 
     const moduleMap = new Map<string, RawModuleRow>();
     for (const mod of modulesRes.data ?? []) {
@@ -226,6 +239,7 @@ export async function fetchLabsHubData(): Promise<LabsHubData> {
           sectorTitle: sectorObj?.title ?? "Networking",
           lessonSlug: lessonSlugByModule.get(row.module_id) ?? null,
           attempt: attemptByLab.get(row.id) ?? null,
+          labAssessment: assessmentBadgeMap.get(row.id) ?? null,
         };
       })
       .sort((a, b) => {

@@ -122,6 +122,12 @@ export function AdminStudentDossierDrawer({
     courseTitle: string;
     action: "reset_course" | "reset_evaluation";
   } | null>(null);
+  const [issueCertTarget, setIssueCertTarget] = useState<{
+    courseId: string;
+    courseTitle: string;
+  } | null>(null);
+  const [issueCertReason, setIssueCertReason] = useState("");
+  const [issuingCert, setIssuingCert] = useState(false);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
   const [courseFeedback, setCourseFeedback] = useState<{
@@ -282,6 +288,52 @@ export function AdminStudentDossierDrawer({
       });
     } finally {
       setCourseBusyKey(null);
+    }
+  }
+
+  async function handleIssueCertificate() {
+    if (!issueCertTarget) return;
+    setCourseFeedback(null);
+    setIssuingCert(true);
+    try {
+      const response = await fetch("/api/admin/certificates/issue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: user.id,
+          course_id: issueCertTarget.courseId,
+          reason: issueCertReason.trim() || undefined,
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        setCourseFeedback({
+          type: "error",
+          message: payload.error || "Could not issue certificate.",
+        });
+        return;
+      }
+
+      const msg =
+        payload.message ||
+        `Certificate issued for ${issueCertTarget.courseTitle}.`;
+      setCourseFeedback({ type: "success", message: msg });
+      setIssueCertTarget(null);
+      setIssueCertReason("");
+      await onProfileSaved(msg);
+    } catch {
+      setCourseFeedback({
+        type: "error",
+        message: "Could not reach the server to issue certificate.",
+      });
+    } finally {
+      setIssuingCert(false);
     }
   }
 
@@ -687,6 +739,58 @@ export function AdminStudentDossierDrawer({
               </div>
             )}
 
+            {issueCertTarget && (
+              <div
+                role="dialog"
+                aria-label="Issue certificate manually"
+                className="rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] p-4 text-xs text-[#0F172A]"
+              >
+                <p className="font-semibold text-[#1B3B8C]">
+                  Issue Certificate for {issueCertTarget.courseTitle}
+                </p>
+                <p className="mt-1 text-[#475569]">
+                  Issues a publicly verifiable certificate even if the student
+                  has not sat for any exam. The issuance is tagged as{" "}
+                  <span className="font-semibold">Admin Issued</span> and logged
+                  in the audit trail.
+                </p>
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={issueCertReason}
+                  onChange={(e) => setIssueCertReason(e.target.value)}
+                  disabled={issuingCert}
+                  placeholder="Optional reason (defaults to Issued directly by OrionCampus Administration)"
+                  aria-label="Certificate issuance reason"
+                  className="mt-2.5 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:outline-none"
+                />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={issuingCert}
+                    onClick={() => void handleIssueCertificate()}
+                    className="inline-flex items-center gap-1.5 rounded bg-[#1B3B8C] px-3.5 py-1.5 font-semibold text-[#FFFFFF] hover:bg-[#152E6E] disabled:opacity-60"
+                  >
+                    {issuingCert && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>{issuingCert ? "Issuing..." : "Confirm & Issue"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={issuingCert}
+                    onClick={() => {
+                      setIssueCertTarget(null);
+                      setIssueCertReason("");
+                    }}
+                    className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-3">
               {user.course_progress.map((cp) => {
                 const pct =
@@ -755,6 +859,72 @@ export function AdminStudentDossierDrawer({
                       &middot; Labs: {cp.labs_passed} / {cp.labs_total} &middot;
                       Exams Passed: {cp.exams_passed}
                     </p>
+
+                    <div className="mt-2 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                        <span className="font-semibold text-[#0F172A]">
+                          Weighted Grade:{" "}
+                          <span
+                            className={
+                              cp.weighted_passed
+                                ? "font-mono text-[#15803D]"
+                                : "font-mono text-[#1B3B8C]"
+                            }
+                          >
+                            {cp.weighted_total_score.toFixed(1)}% / 100%
+                          </span>
+                        </span>
+                        <span className="font-mono text-[10px] text-[#64748B]">
+                          Modules {cp.weighted_module_score.toFixed(1)}%/45%
+                          &middot; Labs {cp.weighted_lab_score.toFixed(1)}%/20%
+                          &middot; Final {cp.weighted_final_score.toFixed(1)}
+                          %/35%
+                        </span>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px]">
+                        {cp.certificate_code ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/verify/${encodeURIComponent(cp.certificate_code)}`}
+                              target="_blank"
+                              className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#15803D] hover:bg-[#DCFCE7]"
+                            >
+                              <Award className="h-3 w-3" aria-hidden="true" />
+                              <span>{cp.certificate_code}</span>
+                              <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                            </Link>
+                            {cp.certificate_issued_by_admin && (
+                              <span className="rounded border border-[#FDE68A] bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] uppercase">
+                                Admin Issued
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[#64748B]">
+                            Certificate: Not issued
+                          </span>
+                        )}
+
+                        {!cp.certificate_code && (
+                          <button
+                            type="button"
+                            disabled={rowBusy || isBusy || issuingCert}
+                            onClick={() => {
+                              setIssueCertTarget({
+                                courseId: cp.course_id,
+                                courseTitle: cp.course_title,
+                              });
+                              setIssueCertReason("");
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-[#1B3B8C]/40 bg-[#EFF4FC] px-2.5 py-1 text-[11px] font-semibold text-[#1B3B8C] hover:border-[#1B3B8C] hover:bg-[#DBEAFE] disabled:opacity-50"
+                          >
+                            <Award className="h-3 w-3" aria-hidden="true" />
+                            <span>Issue Certificate</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-3">
                       {isEnrolled ? (
