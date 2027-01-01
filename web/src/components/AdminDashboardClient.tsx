@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Award,
+  BarChart3,
   BookOpen,
   CheckCircle2,
   ClipboardList,
@@ -29,10 +30,12 @@ import { AdminTopicsCms } from "@/components/admin/AdminTopicsCms";
 import { AdminLabsCms } from "@/components/admin/AdminLabsCms";
 import { AdminExamsTab } from "@/components/admin/AdminExamsTab";
 import { AdminAuditLogTab } from "@/components/admin/AdminAuditLogTab";
+import { AdminAnalyticsTab } from "@/components/admin/AdminAnalyticsTab";
 import { AdminStudentDossierDrawer } from "@/components/admin/AdminStudentDossierDrawer";
 
 type AdminTabKey =
   | "students"
+  | "analytics"
   | "exams"
   | "lessons"
   | "topics"
@@ -310,6 +313,11 @@ export function AdminDashboardClient({
       label: "Students",
       icon: Users,
       badge: data.stats.totalUsers,
+    },
+    {
+      key: "analytics",
+      label: "Analytics & Reviews",
+      icon: BarChart3,
     },
     {
       key: "exams",
@@ -716,6 +724,10 @@ export function AdminDashboardClient({
               </table>
             </div>
           </div>
+        )}
+
+        {activeTab === "analytics" && (
+          <AdminAnalyticsTab onMutated={() => void refreshDashboard(false)} />
         )}
 
         {activeTab === "exams" && <AdminExamsTab attempts={data.examAttempts} />}

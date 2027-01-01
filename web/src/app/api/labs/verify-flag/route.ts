@@ -70,6 +70,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Auto-enroll student into the lab's course (best-effort if migration 019 is applied).
+    const { data: labMeta } = await supabase
+      .from("labs_public")
+      .select("module_id")
+      .eq("id", body.labId)
+      .maybeSingle();
+    if (labMeta?.module_id) {
+      const { data: modRow } = await supabase
+        .from("modules")
+        .select("course_id")
+        .eq("id", labMeta.module_id)
+        .maybeSingle();
+      if (modRow?.course_id) {
+        await supabase.from("course_enrollments").upsert(
+          {
+            user_id: user.id,
+            course_id: modRow.course_id,
+            status: "enrolled",
+          },
+          { onConflict: "user_id,course_id", ignoreDuplicates: true }
+        );
+      }
+    }
+
     await supabase
       .from("profiles")
       .update({ last_active_at: new Date().toISOString() })

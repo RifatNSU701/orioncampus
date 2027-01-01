@@ -70,13 +70,34 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Server-side universal eligibility enforcement (80% module rule + prior exams passed).
+  // Server-side universal eligibility enforcement (80% module rule + prior exams + mandatory evaluation).
   const eligibility = await checkExamEligibility(examSlug, user.id);
   if (!eligibility) {
     return NextResponse.json(
       { error: "Exam definition is not available yet." },
       { status: 404 }
     );
+  }
+
+  // Explicit server-side Course Evaluation gate for Course Final Exams.
+  if (eligibility.exam.examType === "course_final") {
+    const evalCheck = await supabase
+      .from("course_evaluations")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("course_id", eligibility.exam.courseId)
+      .maybeSingle();
+
+    if (evalCheck.error || !evalCheck.data) {
+      return NextResponse.json(
+        {
+          error:
+            "Please complete the mandatory Course Evaluation before submitting this Course Final Exam.",
+          evaluationRequired: true,
+        },
+        { status: 403 }
+      );
+    }
   }
 
   if (!eligibility.unlocked) {
@@ -210,6 +231,18 @@ export async function POST(request: NextRequest) {
       }
     } else {
       insertedId = fullInsertRes.data.id;
+    }
+
+    // Mark course enrollment completed on passing a certificate-granting Course Final Exam.
+    if (passed && eligibility.exam.unlocksCertificate) {
+      await supabase.from("course_enrollments").upsert(
+        {
+          user_id: user.id,
+          course_id: eligibility.exam.courseId,
+          status: "completed",
+        },
+        { onConflict: "user_id,course_id" }
+      );
     }
 
     const profileWriter = process.env.SUPABASE_SERVICE_ROLE_KEY

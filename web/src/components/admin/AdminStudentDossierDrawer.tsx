@@ -116,8 +116,18 @@ export function AdminStudentDossierDrawer({
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [courseBusyKey, setCourseBusyKey] = useState<string | null>(null);
+  const [confirmCourseAction, setConfirmCourseAction] = useState<{
+    courseId: string;
+    courseTitle: string;
+    action: "reset_course" | "reset_evaluation";
+  } | null>(null);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
+  const [courseFeedback, setCourseFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -222,6 +232,56 @@ export function AdminStudentDossierDrawer({
       setFormError("Could not reach the server to remove photo.");
     } finally {
       setRemovingAvatar(false);
+    }
+  }
+
+  async function runCourseAction(
+    courseId: string,
+    action:
+      | "enroll"
+      | "unenroll"
+      | "reset_course"
+      | "complete_course"
+      | "reset_evaluation"
+  ) {
+    setCourseFeedback(null);
+    setConfirmCourseAction(null);
+    setCourseBusyKey(`${courseId}:${action}`);
+
+    try {
+      const response = await fetch(
+        `/api/admin/users/${encodeURIComponent(user.id)}/courses`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ course_id: courseId, action }),
+        }
+      );
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        setCourseFeedback({
+          type: "error",
+          message: payload.error || "Could not complete per-course action.",
+        });
+        return;
+      }
+
+      const msg = payload.message || "Course record updated.";
+      setCourseFeedback({ type: "success", message: msg });
+      await onProfileSaved(msg);
+    } catch {
+      setCourseFeedback({
+        type: "error",
+        message: "Could not reach the server to update course record.",
+      });
+    } finally {
+      setCourseBusyKey(null);
     }
   }
 
@@ -562,25 +622,126 @@ export function AdminStudentDossierDrawer({
               </p>
             </div>
 
-            {/* Per-Course Progress Bars */}
+            {/* Per-Course Progress Bars & Controls */}
+            {courseFeedback && (
+              <div
+                role={courseFeedback.type === "error" ? "alert" : "status"}
+                className={`flex items-start gap-2 rounded-lg border p-3 text-xs ${
+                  courseFeedback.type === "success"
+                    ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                    : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                }`}
+              >
+                {courseFeedback.type === "success" ? (
+                  <CheckCircle2
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D]"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertCircle
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{courseFeedback.message}</span>
+              </div>
+            )}
+
+            {confirmCourseAction && (
+              <div
+                role="alertdialog"
+                aria-label="Confirm destructive course action"
+                className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]"
+              >
+                <p className="font-semibold">
+                  {confirmCourseAction.action === "reset_course"
+                    ? `Reset all progress, labs, exams, and evaluation for ${confirmCourseAction.courseTitle}?`
+                    : `Clear the Course Evaluation for ${confirmCourseAction.courseTitle}?`}
+                </p>
+                <p className="mt-1">
+                  {confirmCourseAction.action === "reset_course"
+                    ? "Other courses for this student will remain untouched."
+                    : "The student will be required to submit a new evaluation before taking the Course Final Exam."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void runCourseAction(
+                        confirmCourseAction.courseId,
+                        confirmCourseAction.action
+                      )
+                    }
+                    className="rounded bg-[#B45309] px-3 py-1.5 font-semibold text-[#FFFFFF] hover:bg-[#92400E]"
+                  >
+                    Confirm Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCourseAction(null)}
+                    className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-3">
               {user.course_progress.map((cp) => {
                 const pct =
                   cp.modules_total > 0
                     ? Math.round((cp.modules_completed / cp.modules_total) * 100)
                     : 0;
+                const isEnrolled =
+                  cp.enrollment_status === "enrolled" ||
+                  cp.enrollment_status === "completed";
+                const rowBusy = Boolean(
+                  courseBusyKey && courseBusyKey.startsWith(`${cp.course_id}:`)
+                );
+
                 return (
                   <div
                     key={cp.course_slug}
-                    className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-3.5"
+                    className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#0F172A]">
-                      <span>{cp.course_title}</span>
-                      <span className="font-mono text-[#1B3B8C] tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-[#0F172A]">
+                          {cp.course_title}
+                        </span>
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                            cp.enrollment_status === "completed"
+                              ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                              : cp.enrollment_status === "enrolled"
+                                ? "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                                : "border-[#E2E8F0] bg-[#FFFFFF] text-[#64748B]"
+                          }`}
+                        >
+                          {cp.enrollment_status === "completed"
+                            ? "Completed"
+                            : cp.enrollment_status === "enrolled"
+                              ? "Enrolled"
+                              : "Not Enrolled"}
+                        </span>
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                            cp.evaluation_completed
+                              ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                              : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                          }`}
+                        >
+                          Eval:{" "}
+                          {cp.evaluation_completed ? "Completed" : "Pending"}
+                        </span>
+                      </div>
+                      <span className="font-mono text-xs font-semibold text-[#1B3B8C] tabular-nums">
                         {pct}%
                       </span>
                     </div>
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+
+                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                       <div
                         className={`h-full rounded-full ${
                           pct >= 100 ? "bg-[#15803D]" : "bg-[#1B3B8C]"
@@ -588,10 +749,81 @@ export function AdminStudentDossierDrawer({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <p className="mt-1.5 text-[11px] text-[#475569] tabular-nums">
+
+                    <p className="mt-2 text-[11px] text-[#475569] tabular-nums">
                       Modules: {cp.modules_completed} / {cp.modules_total}{" "}
-                      &middot; Labs: {cp.labs_passed} / {cp.labs_total}
+                      &middot; Labs: {cp.labs_passed} / {cp.labs_total} &middot;
+                      Exams Passed: {cp.exams_passed}
                     </p>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-3">
+                      {isEnrolled ? (
+                        <button
+                          type="button"
+                          disabled={rowBusy || isBusy}
+                          onClick={() =>
+                            void runCourseAction(cp.course_id, "unenroll")
+                          }
+                          className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-50"
+                        >
+                          Unenroll
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={rowBusy || isBusy}
+                          onClick={() =>
+                            void runCourseAction(cp.course_id, "enroll")
+                          }
+                          className="rounded border border-[#BFDBFE] bg-[#EFF4FC] px-2.5 py-1 text-[11px] font-semibold text-[#1B3B8C] hover:bg-[#DBEAFE] disabled:opacity-50"
+                        >
+                          Enroll
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={rowBusy || isBusy}
+                        onClick={() =>
+                          void runCourseAction(cp.course_id, "complete_course")
+                        }
+                        className="rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-1 text-[11px] font-medium text-[#15803D] hover:bg-[#DCFCE7] disabled:opacity-50"
+                      >
+                        Mark Complete
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={rowBusy || isBusy}
+                        onClick={() =>
+                          setConfirmCourseAction({
+                            courseId: cp.course_id,
+                            courseTitle: cp.course_title,
+                            action: "reset_course",
+                          })
+                        }
+                        className="rounded border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-[11px] font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:opacity-50"
+                      >
+                        Reset Course
+                      </button>
+
+                      {cp.evaluation_completed && (
+                        <button
+                          type="button"
+                          disabled={rowBusy || isBusy}
+                          onClick={() =>
+                            setConfirmCourseAction({
+                              courseId: cp.course_id,
+                              courseTitle: cp.course_title,
+                              action: "reset_evaluation",
+                            })
+                          }
+                          className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-50"
+                        >
+                          Reset Evaluation
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

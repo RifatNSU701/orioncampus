@@ -80,6 +80,7 @@ export async function POST(request: NextRequest) {
       ? modObj?.courses[0]
       : modObj?.courses;
     const lessonCourseSlug = courseObj?.slug ?? NETWORKING_COURSE_SLUG;
+    const lessonCourseId = modObj?.course_id ?? null;
 
     const nowIso = new Date().toISOString();
 
@@ -99,6 +100,18 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           { error: "Could not mark this lesson complete." },
           { status: 500 }
+        );
+      }
+
+      // Auto-enroll student in the course (best-effort so pre-019 DBs remain functional).
+      if (lessonCourseId) {
+        await supabase.from("course_enrollments").upsert(
+          {
+            user_id: user.id,
+            course_id: lessonCourseId,
+            status: "enrolled",
+          },
+          { onConflict: "user_id,course_id", ignoreDuplicates: true }
         );
       }
     } else {

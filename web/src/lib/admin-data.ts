@@ -20,14 +20,19 @@ export interface AdminDashboardStats {
 }
 
 export interface AdminCourseProgress {
+  course_id: string;
   course_slug: string;
   course_title: string;
+  enrollment_status: "none" | "enrolled" | "completed" | "dropped";
   modules_completed: number;
   modules_total: number;
   lessons_completed: number;
   lessons_total: number;
   labs_passed: number;
   labs_total: number;
+  exams_passed: number;
+  evaluation_completed: boolean;
+  evaluation_submitted_at: string | null;
 }
 
 export interface AdminExamAttemptRow {
@@ -125,6 +130,7 @@ interface RawAuditLog {
 interface RawExamAttempt {
   id: string;
   user_id: string;
+  course_id?: string | null;
   course_slug: string;
   exam_slug?: string | null;
   score_percent: number;
@@ -140,6 +146,31 @@ const CANONICAL_COURSE_ORDER = [
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
 ];
+
+/**
+ * Safely fetches all rows from a table without hitting PostgREST's default 1,000-row cap.
+ */
+async function fetchAllRows<T>(
+  queryPage: (
+    from: number,
+    to: number
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+): Promise<{ data: T[]; error: string | null }> {
+  const PAGE_SIZE = 1000;
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const res = await queryPage(from, from + PAGE_SIZE - 1);
+    if (res.error) {
+      return { data: [], error: res.error.message };
+    }
+    const chunk = res.data ?? [];
+    rows.push(...chunk);
+    if (chunk.length < PAGE_SIZE) {
+      break;
+    }
+  }
+  return { data: rows, error: null };
+}
 
 export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> {
   const supabaseAdmin = createAdminClient();
@@ -190,13 +221,17 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     profilesErrorMessage = profilesPrimaryRes.error.message;
   }
 
+  // Query public.labs directly (explicit safe columns ONLY, never flag_sha256)
+  // so totals reflect every lab joined cleanly through modules -> courses.
   const [
     coursesRes,
-    modulesRes,
-    lessonsRes,
-    labsRes,
-    lessonProgressRes,
-    labAttemptsRes,
+    modulesPage,
+    lessonsPage,
+    labsPage,
+    lessonProgressPage,
+    labAttemptsPage,
+    enrollmentsRes,
+    evaluationsRes,
     examAttemptsPrimaryRes,
     auditLogsRes,
   ] = await Promise.all([
@@ -204,20 +239,47 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
       .from("courses")
       .select("id, slug, title")
       .eq("is_published", true),
+    fetchAllRows<{ id: string; course_id: string; module_number: number }>(
+      (from, to) =>
+        supabaseAdmin
+          .from("modules")
+          .select("id, course_id, module_number")
+          .order("module_number", { ascending: true })
+          .range(from, to)
+    ),
+    fetchAllRows<{ id: string; module_id: string }>((from, to) =>
+      supabaseAdmin.from("lessons").select("id, module_id").range(from, to)
+    ),
+    fetchAllRows<{ id: string; module_id: string }>((from, to) =>
+      supabaseAdmin.from("labs").select("id, module_id").range(from, to)
+    ),
+    fetchAllRows<{ user_id: string; lesson_id: string }>((from, to) =>
+      supabaseAdmin
+        .from("user_lesson_progress")
+        .select("user_id, lesson_id")
+        .range(from, to)
+    ),
+    fetchAllRows<{
+      user_id: string;
+      lab_id: string;
+      passed: boolean;
+      score: number;
+    }>((from, to) =>
+      supabaseAdmin
+        .from("user_lab_attempts")
+        .select("user_id, lab_id, passed, score")
+        .range(from, to)
+    ),
     supabaseAdmin
-      .from("modules")
-      .select("id, course_id, module_number")
-      .order("module_number", { ascending: true }),
-    supabaseAdmin.from("lessons").select("id, module_id"),
-    supabaseAdmin.from("labs_public").select("id, module_id"),
-    supabaseAdmin.from("user_lesson_progress").select("user_id, lesson_id"),
+      .from("course_enrollments")
+      .select("user_id, course_id, status"),
     supabaseAdmin
-      .from("user_lab_attempts")
-      .select("user_id, lab_id, passed, score"),
+      .from("course_evaluations")
+      .select("user_id, course_id, submitted_at"),
     supabaseAdmin
       .from("exam_attempts")
       .select(
-        "id, user_id, course_slug, exam_slug, score_percent, correct_count, total_questions, passed, certificate_code, completed_at"
+        "id, user_id, course_id, course_slug, exam_slug, score_percent, correct_count, total_questions, passed, certificate_code, completed_at"
       )
       .order("completed_at", { ascending: false }),
     supabaseAdmin
@@ -229,20 +291,22 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
 
   if (profilesErrorMessage) throw new Error(profilesErrorMessage);
   if (coursesRes.error) throw new Error(coursesRes.error.message);
-  if (modulesRes.error) throw new Error(modulesRes.error.message);
-  if (lessonsRes.error) throw new Error(lessonsRes.error.message);
-  if (lessonProgressRes.error) throw new Error(lessonProgressRes.error.message);
-  if (labAttemptsRes.error) throw new Error(labAttemptsRes.error.message);
+  if (modulesPage.error) throw new Error(modulesPage.error);
+  if (lessonsPage.error) throw new Error(lessonsPage.error);
+  if (labsPage.error) throw new Error(labsPage.error);
+  if (lessonProgressPage.error) throw new Error(lessonProgressPage.error);
+  if (labAttemptsPage.error) throw new Error(labAttemptsPage.error);
   if (auditLogsRes.error) throw new Error(auditLogsRes.error.message);
 
-  // Graceful fallback if migration 008 (exam_slug) has not been executed yet.
+  // Graceful fallback if migration 008 (exam_slug / course_id) has not been executed yet.
   let rawExamAttempts: RawExamAttempt[] = [];
   if (!examAttemptsPrimaryRes.error && examAttemptsPrimaryRes.data) {
     rawExamAttempts = examAttemptsPrimaryRes.data as RawExamAttempt[];
   } else if (
     examAttemptsPrimaryRes.error &&
     (examAttemptsPrimaryRes.error.code === "42703" ||
-      examAttemptsPrimaryRes.error.message.includes("exam_slug"))
+      examAttemptsPrimaryRes.error.message.includes("exam_slug") ||
+      examAttemptsPrimaryRes.error.message.includes("course_id"))
   ) {
     const fallbackExams = await supabaseAdmin
       .from("exam_attempts")
@@ -271,14 +335,14 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     });
 
   const publishedCourseIds = new Set(courses.map((c) => c.id));
-  const modules = (modulesRes.data ?? []).filter((m) =>
+  const courseIdBySlug = new Map(courses.map((c) => [c.slug, c.id]));
+
+  const modules = modulesPage.data.filter((m) =>
     publishedCourseIds.has(m.course_id)
   );
   const moduleIds = new Set(modules.map((m) => m.id));
-  const lessons = (lessonsRes.data ?? []).filter((l) =>
-    moduleIds.has(l.module_id)
-  );
-  const labs = (labsRes.data ?? []).filter((l) => moduleIds.has(l.module_id));
+  const lessons = lessonsPage.data.filter((l) => moduleIds.has(l.module_id));
+  const labs = labsPage.data.filter((l) => moduleIds.has(l.module_id));
 
   const totalLessons = lessons.length;
 
@@ -311,9 +375,34 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     labIdsByModule.set(lab.module_id, list);
   }
 
+  // Group enrollments (gracefully empty if migration 019 not applied yet).
+  const enrollmentMap = new Map<
+    string,
+    "enrolled" | "completed" | "dropped"
+  >();
+  if (!enrollmentsRes.error && enrollmentsRes.data) {
+    for (const row of enrollmentsRes.data) {
+      if (
+        row.status === "enrolled" ||
+        row.status === "completed" ||
+        row.status === "dropped"
+      ) {
+        enrollmentMap.set(`${row.user_id}:${row.course_id}`, row.status);
+      }
+    }
+  }
+
+  // Group evaluations (gracefully empty if migration 019 not applied yet).
+  const evaluationMap = new Map<string, string>();
+  if (!evaluationsRes.error && evaluationsRes.data) {
+    for (const row of evaluationsRes.data) {
+      evaluationMap.set(`${row.user_id}:${row.course_id}`, row.submitted_at);
+    }
+  }
+
   // Group user progress.
   const completedLessonsByUser = new Map<string, Set<string>>();
-  for (const row of lessonProgressRes.data ?? []) {
+  for (const row of lessonProgressPage.data) {
     if (!lessonToModule.has(row.lesson_id)) continue;
     let set = completedLessonsByUser.get(row.user_id);
     if (!set) {
@@ -332,7 +421,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
       scoreSum: number;
     }
   >();
-  for (const row of labAttemptsRes.data ?? []) {
+  for (const row of labAttemptsPage.data) {
     let current = labStatsByUser.get(row.user_id);
     if (!current) {
       current = {
@@ -370,6 +459,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     {
       bestScore: number;
       passedCount: number;
+      passedByCourse: Map<string, number>;
       attemptsCount: number;
       certificateCodes: string[];
     }
@@ -381,7 +471,9 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     const score = typeof row.score_percent === "number" ? row.score_percent : 0;
     const passed = Boolean(row.passed);
     const certCode =
-      passed && typeof row.certificate_code === "string" && row.certificate_code.trim()
+      passed &&
+      typeof row.certificate_code === "string" &&
+      row.certificate_code.trim()
         ? row.certificate_code.trim()
         : null;
 
@@ -391,12 +483,23 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     const existing = examStatsByUser.get(row.user_id) ?? {
       bestScore: score,
       passedCount: 0,
+      passedByCourse: new Map<string, number>(),
       attemptsCount: 0,
       certificateCodes: [],
     };
     existing.bestScore = Math.max(existing.bestScore, score);
     existing.attemptsCount += 1;
-    if (passed) existing.passedCount += 1;
+    if (passed) {
+      existing.passedCount += 1;
+      const resolvedCourseId =
+        row.course_id || courseIdBySlug.get(row.course_slug) || null;
+      if (resolvedCourseId) {
+        existing.passedByCourse.set(
+          resolvedCourseId,
+          (existing.passedByCourse.get(resolvedCourseId) ?? 0) + 1
+        );
+      }
+    }
     if (certCode && !existing.certificateCodes.includes(certCode)) {
       existing.certificateCodes.push(certCode);
     }
@@ -406,7 +509,8 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     return {
       id: row.id,
       user_id: row.user_id,
-      student_name: p?.full_name?.trim() || p?.email?.split("@")[0] || "Student",
+      student_name:
+        p?.full_name?.trim() || p?.email?.split("@")[0] || "Student",
       student_email: p?.email ?? "",
       course_slug: row.course_slug,
       course_title: getStandardCourseTitle(row.course_slug),
@@ -465,16 +569,23 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
 
       userModulesCompleted += modsDone;
       const labsPassed = labAgg?.passedByCourse.get(course.id)?.size ?? 0;
+      const evalKey = `${profile.id}:${course.id}`;
+      const evalSubmittedAt = evaluationMap.get(evalKey) ?? null;
 
       return {
+        course_id: course.id,
         course_slug: course.slug,
         course_title: course.title,
+        enrollment_status: enrollmentMap.get(evalKey) ?? "none",
         modules_completed: modsDone,
         modules_total: courseModIds.length,
         lessons_completed: lessonsDone,
         lessons_total: lessonsTotal,
         labs_passed: labsPassed,
         labs_total: labsTotal,
+        exams_passed: examAgg?.passedByCourse.get(course.id) ?? 0,
+        evaluation_completed: Boolean(evalSubmittedAt),
+        evaluation_submitted_at: evalSubmittedAt,
       };
     });
 

@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
   try {
     const { data: labRow, error: labError } = await supabase
       .from("labs_public")
-      .select("id")
+      .select("id, module_id")
       .eq("id", body.labId)
       .maybeSingle();
 
@@ -128,6 +128,25 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           { error: "Could not save your lab attempt." },
           { status: 500 }
+        );
+      }
+    }
+
+    // Auto-enroll student into the lab's course (best-effort if migration 019 is applied).
+    if (labRow.module_id) {
+      const { data: modRow } = await supabase
+        .from("modules")
+        .select("course_id")
+        .eq("id", labRow.module_id)
+        .maybeSingle();
+      if (modRow?.course_id) {
+        await supabase.from("course_enrollments").upsert(
+          {
+            user_id: user.id,
+            course_id: modRow.course_id,
+            status: "enrolled",
+          },
+          { onConflict: "user_id,course_id", ignoreDuplicates: true }
         );
       }
     }

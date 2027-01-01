@@ -152,12 +152,12 @@ async function CoursesCatalogContent() {
       title: getStandardCourseTitle(NETWORKING_COURSE_SLUG),
       description:
         "Learn how devices connect, address each other, route traffic across enterprise and ISP networks, and design cloud VPC/VNet topologies.",
-      href: "/course",
+      href: `/courses/${NETWORKING_COURSE_SLUG}`,
       tags: ["IPv4 & Subnetting", "OSPF & VLANs", "MikroTik ISP", "Cloud VPC"],
       classesLabel: "8 Phases",
       modulesCount: netCounts.total,
       labsCount: labCountsByCourseSlug.get(NETWORKING_COURSE_SLUG) ?? 23,
-      examsLabel: "1 Final Exam · Verifiable Certificate",
+      examsLabel: "1 Final Assessment · Verifiable Credential",
       hasCertificate: true,
       lessonsCompleted: netCounts.completed,
       lessonsTotal: netCounts.total,
@@ -171,12 +171,12 @@ async function CoursesCatalogContent() {
       title: getStandardCourseTitle(CYBERSECURITY_COURSE_SLUG),
       description:
         "Progress across 4 Classes from Jr. Security Analyst through Bug Bounty, SOC/DFIR, Pentesting, Cloud Security, Binary Analysis, and AI Defense.",
-      href: "/course?track=cybersecurity",
+      href: `/courses/${CYBERSECURITY_COURSE_SLUG}`,
       tags: ["SOC & DFIR", "Web Security", "Active Directory", "AI Security"],
       classesLabel: "4 Classes · 16 Phases",
       modulesCount: cyberCounts.total,
       labsCount: labCountsByCourseSlug.get(CYBERSECURITY_COURSE_SLUG) ?? 64,
-      examsLabel: "4 Class Exams + 1 Final Exam · Verifiable Certificate",
+      examsLabel: "4 Class + 1 Final Assessment · Verifiable Credential",
       hasCertificate: true,
       lessonsCompleted: cyberCounts.completed,
       lessonsTotal: cyberCounts.total,
@@ -189,13 +189,13 @@ async function CoursesCatalogContent() {
       sectorSlug: ISAD_SECTOR_SLUG,
       title: getStandardCourseTitle(ISAD_COURSE_SLUG),
       description:
-        "Master SDLC, feasibility analysis, CPM/PERT scheduling, requirements engineering, UML modeling, balanced DFDs, EVM forecasting, and risk.",
-      href: `/course?track=${ISAD_SECTOR_SLUG}`,
+        "Study SDLC, feasibility analysis, CPM/PERT scheduling, requirements engineering, UML modeling, balanced DFDs, EVM forecasting, and risk.",
+      href: `/courses/${ISAD_COURSE_SLUG}`,
       tags: ["CPM / PERT", "SRS & Use Cases", "UML & DFD", "EVM & Risk"],
       classesLabel: "2 Classes · 8 Phases",
       modulesCount: isadCounts.total,
       labsCount: labCountsByCourseSlug.get(ISAD_COURSE_SLUG) ?? 25,
-      examsLabel: "2 Class Exams + 1 Final Exam · Verifiable Certificate",
+      examsLabel: "2 Class + 1 Final Assessment · Verifiable Credential",
       hasCertificate: true,
       lessonsCompleted: isadCounts.completed,
       lessonsTotal: isadCounts.total,
@@ -215,9 +215,9 @@ async function CoursesCatalogContent() {
           Choose your learning path
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#475569]">
-          One focused Zero-to-Advanced flagship course per discipline. Preview
-          Module 1 free on any track, then sign in to unlock all modules,
-          interactive labs, gated exams, and verifiable certificates.
+          One structured curriculum per discipline. Preview Module 1 open on any
+          track, then enroll to unlock all modules, applied labs, gated
+          assessments, and verifiable credentials.
         </p>
       </header>
 

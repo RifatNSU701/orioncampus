@@ -6,6 +6,7 @@ import {
   Clock,
   Lock,
 } from "lucide-react";
+import { ExamEvaluationTrigger } from "@/components/exam/ExamEvaluationTrigger";
 import type { ExamEligibilityStatus } from "@/lib/exam-types";
 
 interface ExamStatusCardProps {
@@ -152,6 +153,28 @@ export function ExamStatusCard({
               </div>
             )}
 
+            {status.evaluationRequired && (
+              <div className="flex items-center gap-1.5 text-xs">
+                {status.evaluationCompleted ? (
+                  <span className="inline-flex items-center gap-1 text-[#15803D]">
+                    <CheckCircle2
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Mandatory Course Evaluation completed</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[#B45309]">
+                    <Lock
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>Mandatory Course Evaluation required</span>
+                  </span>
+                )}
+              </div>
+            )}
+
             {!status.isSignedIn && (
               <p className="text-xs text-[#64748B]">
                 <Link
@@ -182,6 +205,16 @@ export function ExamStatusCard({
               </span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
+          ) : status.isSignedIn &&
+            status.moduleRequirementMet &&
+            status.priorExamsMet &&
+            status.evaluationRequired &&
+            !status.evaluationCompleted ? (
+            <ExamEvaluationTrigger
+              courseId={exam.courseId}
+              courseTitle={exam.courseTitle}
+              examHref={examHref}
+            />
           ) : (
             <button
               type="button"

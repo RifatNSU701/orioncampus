@@ -9,6 +9,7 @@ import {
   Award,
   CheckCircle2,
   ChevronDown,
+  ClipboardCheck,
   Clock,
   Flag,
   Loader2,
@@ -16,6 +17,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import { CourseEvaluationModal } from "@/components/CourseEvaluationModal";
 import type {
   ExamEligibilityStatus,
   PastExamAttempt,
@@ -107,6 +109,18 @@ export function FinalExamClient({
   const [submitError, setSubmitError] = useState("");
   const [result, setResult] = useState<ExamResultPayload | null>(null);
   const [expandedReviewIds, setExpandedReviewIds] = useState<string[]>([]);
+  const [evaluationOpen, setEvaluationOpen] = useState(false);
+  const [evaluationDoneLocal, setEvaluationDoneLocal] = useState(
+    eligibility.evaluationCompleted
+  );
+
+  const effectiveUnlocked =
+    eligibility.unlocked ||
+    (isSignedIn &&
+      eligibility.moduleRequirementMet &&
+      eligibility.priorExamsMet &&
+      eligibility.evaluationRequired &&
+      evaluationDoneLocal);
 
   const answersRef = useRef(answers);
   const submittingRef = useRef(false);
@@ -252,7 +266,7 @@ export function FinalExamClient({
                     ? "Official Certificate Exam"
                     : `Class ${eligibility.exam.classNumber ?? ""} Assessment`}
                 </span>
-                {eligibility.unlocked ? (
+                {effectiveUnlocked ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 text-[11px] font-medium text-[#1B3B8C]">
                     Unlocked
                   </span>
@@ -338,7 +352,7 @@ export function FinalExamClient({
                     Review Course First
                   </Link>
                 </div>
-              ) : !eligibility.unlocked ? (
+              ) : !effectiveUnlocked ? (
                 <div className="space-y-4">
                   <div className="flex items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]">
                     <Lock
@@ -347,10 +361,20 @@ export function FinalExamClient({
                     />
                     <div>
                       <p className="font-semibold text-[#92400E]">
-                        Exam Locked
+                        {eligibility.moduleRequirementMet &&
+                        eligibility.priorExamsMet &&
+                        eligibility.evaluationRequired &&
+                        !evaluationDoneLocal
+                          ? "Evaluation Required"
+                          : "Exam Locked"}
                       </p>
                       <p className="mt-1 leading-relaxed">
-                        Meet both requirements below to unlock this exam:
+                        {eligibility.moduleRequirementMet &&
+                        eligibility.priorExamsMet &&
+                        eligibility.evaluationRequired &&
+                        !evaluationDoneLocal
+                          ? "Complete the mandatory Course Evaluation below to immediately unlock this Course Final Exam."
+                          : "Meet all prerequisites below to unlock this exam:"}
                       </p>
                     </div>
                   </div>
@@ -421,14 +445,63 @@ export function FinalExamClient({
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    disabled
-                    className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#E2E8F0] px-4 py-2.5 text-sm font-medium text-[#64748B]"
-                  >
-                    <Lock className="h-4 w-4" aria-hidden="true" />
-                    <span>Exam Locked</span>
-                  </button>
+                  {eligibility.evaluationRequired && (
+                    <div className="flex items-center gap-2 border-t border-[#E2E8F0] pt-3 text-xs">
+                      {evaluationDoneLocal ? (
+                        <CheckCircle2
+                          className="h-3.5 w-3.5 shrink-0 text-[#15803D]"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Lock
+                          className="h-3.5 w-3.5 shrink-0 text-[#B45309]"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span
+                        className={
+                          evaluationDoneLocal
+                            ? "text-[#15803D]"
+                            : "font-medium text-[#0F172A]"
+                        }
+                      >
+                        Mandatory Course Evaluation
+                      </span>
+                    </div>
+                  )}
+
+                  {eligibility.moduleRequirementMet &&
+                  eligibility.priorExamsMet &&
+                  eligibility.evaluationRequired &&
+                  !evaluationDoneLocal ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setEvaluationOpen(true)}
+                        className="flex w-full items-center justify-center gap-2 rounded-md bg-[#B45309] px-4 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#92400E]"
+                      >
+                        <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                        <span>Complete Mandatory Course Evaluation</span>
+                      </button>
+                      {evaluationOpen && (
+                        <CourseEvaluationModal
+                          courseId={eligibility.exam.courseId}
+                          courseTitle={courseTitle}
+                          onClose={() => setEvaluationOpen(false)}
+                          onSubmitted={() => setEvaluationDoneLocal(true)}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled
+                      className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#E2E8F0] px-4 py-2.5 text-sm font-medium text-[#64748B]"
+                    >
+                      <Lock className="h-4 w-4" aria-hidden="true" />
+                      <span>Exam Locked</span>
+                    </button>
+                  )}
 
                   <Link
                     href={courseHref}

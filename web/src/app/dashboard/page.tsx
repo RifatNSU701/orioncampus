@@ -85,7 +85,9 @@ interface CourseProgressItem {
   sectorSlug: string;
   title: string;
   courseHref: string;
+  detailHref: string;
   examHref: string;
+  enrollmentStatus: "none" | "enrolled" | "completed" | "dropped";
   modulesCompleted: number;
   modulesTotal: number;
   labsPassed: number;
@@ -181,6 +183,7 @@ async function DashboardContent() {
     labAttemptsRes,
     topicReadsRes,
     examAttemptsRes,
+    enrollmentsRes,
     examBundles,
   ] = await Promise.all([
     supabase
@@ -226,6 +229,10 @@ async function DashboardContent() {
       .eq("user_id", user.id)
       .order("score_percent", { ascending: false })
       .order("completed_at", { ascending: false }),
+    supabase
+      .from("course_enrollments")
+      .select("course_id, status")
+      .eq("user_id", user.id),
     getAllCourseExamsWithEligibility(user.id),
   ]);
 
@@ -329,6 +336,21 @@ async function DashboardContent() {
   const moduleById = new Map(allModules.map((m) => [m.id, m]));
   const labById = new Map(allLabs.map((l) => [l.id, l]));
   const bundleBySlug = new Map(examBundles.map((b) => [b.course.slug, b]));
+  const enrollmentByCourseId = new Map<
+    string,
+    "enrolled" | "completed" | "dropped"
+  >();
+  if (!enrollmentsRes.error && enrollmentsRes.data) {
+    for (const row of enrollmentsRes.data) {
+      if (
+        row.status === "enrolled" ||
+        row.status === "completed" ||
+        row.status === "dropped"
+      ) {
+        enrollmentByCourseId.set(row.course_id, row.status);
+      }
+    }
+  }
 
   const courseProgressList: CourseProgressItem[] = rawCourses.map((course) => {
     const courseModules = allModules
@@ -382,7 +404,9 @@ async function DashboardContent() {
       sectorSlug: course.sectorSlug,
       title: course.title,
       courseHref,
+      detailHref: `/courses/${course.slug}`,
       examHref: `/exam?track=${encodeURIComponent(getExamTrackSlug(course.slug))}`,
+      enrollmentStatus: enrollmentByCourseId.get(course.id) ?? "none",
       modulesCompleted,
       modulesTotal: courseModules.length,
       labsPassed,
@@ -700,26 +724,34 @@ async function DashboardContent() {
                     <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <span
-                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                        pct >= 100
-                          ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                    <div className="flex flex-col items-end gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                          pct >= 100
+                            ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                            : course.modulesCompleted > 0
+                              ? "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                              : "border-[#E2E8F0] bg-[#FAF9F6] text-[#64748B]"
+                        }`}
+                      >
+                        {pct >= 100
+                          ? "Completed"
                           : course.modulesCompleted > 0
-                            ? "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
-                            : "border-[#E2E8F0] bg-[#FAF9F6] text-[#64748B]"
-                      }`}
-                    >
-                      {pct >= 100
-                        ? "Completed"
-                        : course.modulesCompleted > 0
-                          ? "In Progress"
-                          : "Not Started"}
-                    </span>
+                            ? "In Progress"
+                            : "Not Started"}
+                      </span>
+                      {(course.enrollmentStatus === "enrolled" ||
+                        course.enrollmentStatus === "completed") && (
+                        <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-[10px] font-semibold text-[#15803D] uppercase">
+                          Enrolled
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <h3 className="mt-4 font-serif text-xl font-semibold text-[#0F172A]">
                     <Link
-                      href={course.courseHref}
+                      href={course.detailHref}
                       className="transition-colors hover:text-[#1B3B8C]"
                     >
                       {course.title}
@@ -808,7 +840,7 @@ async function DashboardContent() {
                   <Link
                     href={
                       nextUnlockedExam
-                        ? `/exam/${encodeURIComponent(nextUnlockedExam.exam.slug)}`
+                        ? `/exam?exam=${encodeURIComponent(nextUnlockedExam.exam.slug)}`
                         : course.examHref
                     }
                     className="text-xs font-medium text-[#1B3B8C] hover:text-[#152E6E]"

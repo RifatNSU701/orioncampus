@@ -268,6 +268,7 @@ function evaluateCourseExams(
   courseModules: ModuleRecord[],
   lessonIdsByModule: Map<string, string[]>,
   completedLessonSet: Set<string>,
+  evaluatedCourseIds: Set<string>,
   attempts: AttemptRecord[],
   isSignedIn: boolean
 ): ExamEligibilityStatus[] {
@@ -326,6 +327,11 @@ function evaluateCourseExams(
     const missingPriorExams = priorExams.filter((p) => !p.passed);
     const priorExamsMet = isSignedIn && missingPriorExams.length === 0;
 
+    const evaluationRequired = exam.examType === "course_final";
+    const evaluationCompleted =
+      isSignedIn && evaluatedCourseIds.has(exam.courseId);
+    const evaluationRequirementMet = !evaluationRequired || evaluationCompleted;
+
     const matchingAttempts = isSignedIn
       ? attempts.filter((att) => attemptMatchesExam(att, exam))
       : [];
@@ -360,9 +366,18 @@ function evaluateCourseExams(
         const names = missingPriorExams.map((p) => p.title).join(", ");
         lockReasons.push(`Pass required earlier exam(s) first: ${names}.`);
       }
+      if (evaluationRequired && !evaluationCompleted) {
+        lockReasons.push(
+          "Submit the mandatory Course Evaluation before starting this Course Final Exam."
+        );
+      }
     }
 
-    const unlocked = isSignedIn && moduleRequirementMet && priorExamsMet;
+    const unlocked =
+      isSignedIn &&
+      moduleRequirementMet &&
+      priorExamsMet &&
+      evaluationRequirementMet;
 
     return {
       exam,
@@ -379,6 +394,9 @@ function evaluateCourseExams(
       priorExams,
       missingPriorExams,
       priorExamsMet,
+      evaluationRequired,
+      evaluationCompleted,
+      evaluationRequirementMet,
       lockReasons,
     };
   });
@@ -394,17 +412,24 @@ export async function getAllCourseExamsWithEligibility(
   if (courses.length === 0) return [];
 
   const courseIds = courses.map((c) => c.id);
-  const [exams, modules, progressRes, attempts] = await Promise.all([
-    loadExamsForCourses(supabase, courses),
-    loadModulesForCourses(supabase, courseIds),
-    userId
-      ? supabase
-          .from("user_lesson_progress")
-          .select("lesson_id")
-          .eq("user_id", userId)
-      : Promise.resolve({ data: [], error: null }),
-    userId ? loadUserAttempts(supabase, userId) : Promise.resolve([]),
-  ]);
+  const [exams, modules, progressRes, evaluationsRes, attempts] =
+    await Promise.all([
+      loadExamsForCourses(supabase, courses),
+      loadModulesForCourses(supabase, courseIds),
+      userId
+        ? supabase
+            .from("user_lesson_progress")
+            .select("lesson_id")
+            .eq("user_id", userId)
+        : Promise.resolve({ data: [], error: null }),
+      userId
+        ? supabase
+            .from("course_evaluations")
+            .select("course_id")
+            .eq("user_id", userId)
+        : Promise.resolve({ data: [], error: null }),
+      userId ? loadUserAttempts(supabase, userId) : Promise.resolve([]),
+    ]);
 
   const moduleIds = modules.map((m) => m.id);
   const lessonsRes =
@@ -425,6 +450,11 @@ export async function getAllCourseExamsWithEligibility(
   const completedLessonSet = new Set(
     (progressRes.data ?? []).map((row) => row.lesson_id)
   );
+  const evaluatedCourseIds = new Set(
+    !evaluationsRes.error && evaluationsRes.data
+      ? evaluationsRes.data.map((row) => row.course_id)
+      : []
+  );
 
   return courses
     .map((course) => {
@@ -437,6 +467,7 @@ export async function getAllCourseExamsWithEligibility(
         courseModules,
         lessonIdsByModule,
         completedLessonSet,
+        evaluatedCourseIds,
         attempts,
         Boolean(userId)
       );

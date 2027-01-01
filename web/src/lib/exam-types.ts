@@ -39,6 +39,9 @@ export interface ExamEligibilityStatus {
   priorExams: ExamPriorRequirement[];
   missingPriorExams: ExamPriorRequirement[];
   priorExamsMet: boolean;
+  evaluationRequired: boolean;
+  evaluationCompleted: boolean;
+  evaluationRequirementMet: boolean;
   lockReasons: string[];
 }
 
