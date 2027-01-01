@@ -15,7 +15,11 @@ import {
 import type { LabListItem, LabType } from "@/lib/labs-data";
 
 type FilterKey = "all" | "simulators" | "cli_ctf" | "quizzes";
-type SectorFilterKey = "all" | "networking" | "cybersecurity";
+type SectorFilterKey =
+  | "all"
+  | "networking"
+  | "cybersecurity"
+  | "systems-analysis-design";
 type PhaseFilterKey = "all" | "phase_1_4" | "phase_5_6" | "phase_7_8";
 
 interface LabsHubClientProps {
@@ -58,6 +62,15 @@ function matchesPhaseFilter(
       return lab.moduleNumber >= 1 && lab.moduleNumber <= 16;
     }
     return false;
+  }
+  if (lab.sectorSlug === "systems-analysis-design") {
+    if (phaseFilter === "phase_1_4") {
+      return lab.moduleNumber >= 1 && lab.moduleNumber <= 12;
+    }
+    if (phaseFilter === "phase_5_6") {
+      return lab.moduleNumber >= 13 && lab.moduleNumber <= 20;
+    }
+    return lab.moduleNumber >= 21 && lab.moduleNumber <= 25;
   }
   if (phaseFilter === "phase_1_4") {
     return lab.moduleNumber >= 1 && lab.moduleNumber <= 12;
@@ -104,6 +117,13 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
         count: sortedLabs.filter((l) => l.sectorSlug === "cybersecurity")
           .length,
       },
+      {
+        key: "systems-analysis-design",
+        label: "Systems Analysis & Design",
+        count: sortedLabs.filter(
+          (l) => l.sectorSlug === "systems-analysis-design"
+        ).length,
+      },
     ],
     [sortedLabs]
   );
@@ -126,6 +146,32 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
           label: "Phase 1–4 (Class 1)",
           count: sectorScopedLabs.filter((l) =>
             matchesPhaseFilter(l, "phase_1_4")
+          ).length,
+        },
+      ];
+    }
+    if (sectorFilter === "systems-analysis-design") {
+      return [
+        { key: "all", label: "All Phases", count: sectorScopedLabs.length },
+        {
+          key: "phase_1_4",
+          label: "Phase 1–4 (Class 1: M01–M12)",
+          count: sectorScopedLabs.filter((l) =>
+            matchesPhaseFilter(l, "phase_1_4")
+          ).length,
+        },
+        {
+          key: "phase_5_6",
+          label: "Phase 5–7 (Class 2: UML & DFD)",
+          count: sectorScopedLabs.filter((l) =>
+            matchesPhaseFilter(l, "phase_5_6")
+          ).length,
+        },
+        {
+          key: "phase_7_8",
+          label: "Phase 8 (EVM, Risk & Capstone)",
+          count: sectorScopedLabs.filter((l) =>
+            matchesPhaseFilter(l, "phase_7_8")
           ).length,
         },
       ];
@@ -277,7 +323,7 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
             </div>
           ) : (
             <p className="text-xs text-[#64748B]">
-              Select Networking or Cybersecurity above to filter by phase.
+              Select a specific sector above to filter by phase.
             </p>
           )}
 
@@ -377,7 +423,9 @@ export function LabsHubClient({ labs, isSignedIn }: LabsHubClientProps) {
                           className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${
                             lab.sectorSlug === "cybersecurity"
                               ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                              : "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                              : lab.sectorSlug === "systems-analysis-design"
+                                ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                                : "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
                           }`}
                         >
                           {lab.sectorTitle}

@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertCircle, Award, Network, Shield } from "lucide-react";
+import { AlertCircle, Award, Layers, Network, Shield } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { ISAD_SECTOR_SLUG } from "@/lib/course-constants";
 import { getPublicExamQuestionsBySlug } from "@/lib/exam-catalog";
 import {
   getAllCourseExamsWithEligibility,
@@ -14,7 +15,7 @@ import { FinalExamClient } from "@/components/exam/FinalExamClient";
 export const metadata: Metadata = {
   title: "Exams",
   description:
-    "Take gated Class Final and Course Final Exams across Networking and Cybersecurity on OrionCampus.",
+    "Take gated Class Final and Course Final Exams across Networking, Cybersecurity, and Systems Analysis & Design on OrionCampus.",
 };
 
 function ExamLoadingState() {
@@ -110,10 +111,14 @@ async function ExamPageContent({
 
   // Universal Exam Center hub view
   const bundles = await getAllCourseExamsWithEligibility(userId);
-  const filteredBundles =
-    trackFilter === "networking" || trackFilter === "cybersecurity"
-      ? bundles.filter((b) => b.course.sectorSlug === trackFilter)
-      : bundles;
+  const validTracks = new Set([
+    "networking",
+    "cybersecurity",
+    ISAD_SECTOR_SLUG,
+  ]);
+  const filteredBundles = validTracks.has(trackFilter)
+    ? bundles.filter((b) => b.course.sectorSlug === trackFilter)
+    : bundles;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -137,7 +142,7 @@ async function ExamPageContent({
           <Link
             href="/exam"
             className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
-              trackFilter !== "networking" && trackFilter !== "cybersecurity"
+              !validTracks.has(trackFilter)
                 ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
                 : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40"
             }`}
@@ -166,6 +171,17 @@ async function ExamPageContent({
             <Shield className="h-3.5 w-3.5" aria-hidden="true" />
             Cybersecurity
           </Link>
+          <Link
+            href={`/exam?track=${ISAD_SECTOR_SLUG}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+              trackFilter === ISAD_SECTOR_SLUG
+                ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            Systems Analysis &amp; Design
+          </Link>
         </div>
       </header>
 
@@ -178,11 +194,17 @@ async function ExamPageContent({
         <div className="space-y-10">
           {filteredBundles.map((bundle) => {
             const Icon =
-              bundle.course.sectorSlug === "cybersecurity" ? Shield : Network;
+              bundle.course.sectorSlug === "cybersecurity"
+                ? Shield
+                : bundle.course.sectorSlug === ISAD_SECTOR_SLUG
+                  ? Layers
+                  : Network;
             const courseHref =
               bundle.course.sectorSlug === "cybersecurity"
                 ? "/course?track=cybersecurity"
-                : "/course";
+                : bundle.course.sectorSlug === ISAD_SECTOR_SLUG
+                  ? `/course?track=${ISAD_SECTOR_SLUG}`
+                  : "/course";
 
             return (
               <section key={bundle.course.id} className="space-y-4">

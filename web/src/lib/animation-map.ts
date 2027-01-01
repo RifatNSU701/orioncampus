@@ -8,7 +8,7 @@ export type AnimationKey =
   | "acl_firewall"
   | "automation_sdn"
   | "mikrotik_cloud"
-  // Cybersecurity Classes 1-4 (8 new)
+  // Cybersecurity Classes 1-4 (8 existing)
   | "cia-threat-model"
   | "tls-pki-handshake"
   | "web-request-defense"
@@ -16,7 +16,16 @@ export type AnimationKey =
   | "ad-identity-graph"
   | "cloud-k8s-isolation"
   | "memory-stack-defenses"
-  | "ai-llm-guardrail";
+  | "ai-llm-guardrail"
+  // Systems Analysis & Design Classes 1-2 (8 new)
+  | "sdlc-feasibility-flow"
+  | "cpm-pert-network"
+  | "requirements-usecase"
+  | "activity-swimlane-flow"
+  | "state-class-uml"
+  | "sequence-interaction-flow"
+  | "arch-dfd-flow"
+  | "evm-risk-dashboard";
 
 export interface AnimationMeta {
   key: AnimationKey;
@@ -34,6 +43,17 @@ export const CYBER_ANIMATION_KEYS: ReadonlySet<AnimationKey> = new Set([
   "cloud-k8s-isolation",
   "memory-stack-defenses",
   "ai-llm-guardrail",
+]);
+
+export const ISAD_ANIMATION_KEYS: ReadonlySet<AnimationKey> = new Set([
+  "sdlc-feasibility-flow",
+  "cpm-pert-network",
+  "requirements-usecase",
+  "activity-swimlane-flow",
+  "state-class-uml",
+  "sequence-interaction-flow",
+  "arch-dfd-flow",
+  "evm-risk-dashboard",
 ]);
 
 export const ANIMATION_META: Record<AnimationKey, AnimationMeta> = {
@@ -136,7 +156,77 @@ export const ANIMATION_META: Record<AnimationKey, AnimationMeta> = {
     subtitle: "Separate untrusted text from control flow, enforce MCP policy gates, and log calls.",
     badge: "Class 4 · M57–M64",
   },
+
+  // Systems Analysis & Design Classes 1-2
+  "sdlc-feasibility-flow": {
+    key: "sdlc-feasibility-flow",
+    title: "SDLC Lifecycle, WBS & 4-Pillar Feasibility",
+    subtitle: "Move from Planning through Maintenance while checking Technical, Economic, Operational, and Schedule gates.",
+    badge: "Class 1 · M01–M04",
+  },
+  "cpm-pert-network": {
+    key: "cpm-pert-network",
+    title: "CPM Forward/Backward Pass & PERT Math",
+    subtitle: "Calculate ES/EF and LS/LF, highlight zero-slack critical tasks, and trace PERT expected time.",
+    badge: "Class 1 · M05–M06",
+  },
+  "requirements-usecase": {
+    key: "requirements-usecase",
+    title: "Requirements to UML Use Case Modeling",
+    subtitle: "Connect FR/NFR statements to actors, boundaries, mandatory include, and optional extend links.",
+    badge: "Class 1 · M07–M09",
+  },
+  "activity-swimlane-flow": {
+    key: "activity-swimlane-flow",
+    title: "UML Activity Diagram with Swimlanes & Concurrency",
+    subtitle: "Trace actions across 3 lanes using guarded decisions, parallel Fork/Join bars, and final nodes.",
+    badge: "Class 1 · M10–M12",
+  },
+  "state-class-uml": {
+    key: "state-class-uml",
+    title: "State Lifecycle & Class Relationships",
+    subtitle: "Pair guarded state transitions with Association, Aggregation, Composition, and Inheritance.",
+    badge: "Class 2 · M13–M15",
+  },
+  "sequence-interaction-flow": {
+    key: "sequence-interaction-flow",
+    title: "UML Sequence Diagram & Fragments",
+    subtitle: "Follow lifelines, activation bars, sync calls, dashed replies, and alt/loop frames.",
+    badge: "Class 2 · M16–M17",
+  },
+  "arch-dfd-flow": {
+    key: "arch-dfd-flow",
+    title: "Architecture Nodes & Balanced DFD Flow",
+    subtitle: "Link Component/Deployment tiers with legal External Entity -> Process -> Data Store flows.",
+    badge: "Class 2 · M18–M20",
+  },
+  "evm-risk-dashboard": {
+    key: "evm-risk-dashboard",
+    title: "EVM Curves & Risk Exposure Mitigation",
+    subtitle: "Read PV, EV, AC, SPI/CPI indices beside Probability x Impact risk response tracking.",
+    badge: "Class 2 · M21–M25",
+  },
 };
+
+export function resolveIsadAnimationByModule(moduleNumber: number): AnimationKey {
+  if (moduleNumber <= 4) return "sdlc-feasibility-flow";
+  if (moduleNumber <= 6) return "cpm-pert-network";
+  if (moduleNumber <= 9) return "requirements-usecase";
+  if (moduleNumber <= 12) return "activity-swimlane-flow";
+  if (moduleNumber <= 15) return "state-class-uml";
+  if (moduleNumber <= 17) return "sequence-interaction-flow";
+  if (moduleNumber <= 20) return "arch-dfd-flow";
+  return "evm-risk-dashboard";
+}
+
+function parseIsadModuleFromSlug(slug?: string | null): number | null {
+  if (typeof slug !== "string") return null;
+  const normalized = slug.trim().toLowerCase();
+  const match = normalized.match(/^(?:lab-)?isad-m(\d{2})-/);
+  if (!match) return null;
+  const num = Number.parseInt(match[1], 10);
+  return Number.isFinite(num) && num >= 1 && num <= 25 ? num : null;
+}
 
 export function resolveCyberAnimationByModule(moduleNumber: number): AnimationKey {
   if (moduleNumber <= 8) return "cia-threat-model";
@@ -209,6 +299,30 @@ export function resolveAnimationKey(
       case "ai-llm-guardrail":
       case "ai_llm_guardrail":
         return "ai-llm-guardrail";
+      case "sdlc-feasibility-flow":
+      case "sdlc_feasibility_flow":
+        return "sdlc-feasibility-flow";
+      case "cpm-pert-network":
+      case "cpm_pert_network":
+        return "cpm-pert-network";
+      case "requirements-usecase":
+      case "requirements_usecase":
+        return "requirements-usecase";
+      case "activity-swimlane-flow":
+      case "activity_swimlane_flow":
+        return "activity-swimlane-flow";
+      case "state-class-uml":
+      case "state_class_uml":
+        return "state-class-uml";
+      case "sequence-interaction-flow":
+      case "sequence_interaction_flow":
+        return "sequence-interaction-flow";
+      case "arch-dfd-flow":
+      case "arch_dfd_flow":
+        return "arch-dfd-flow";
+      case "evm-risk-dashboard":
+      case "evm_risk_dashboard":
+        return "evm-risk-dashboard";
       default:
         break;
     }
@@ -220,7 +334,13 @@ export function resolveAnimationKey(
     return resolveCyberAnimationByModule(cyberModuleNum);
   }
 
-  // 3. Existing Networking module mapping (100% preserved)
+  // 3. Systems Analysis & Design lesson or lab slug (M01-M25)
+  const isadModuleNum = parseIsadModuleFromSlug(slug);
+  if (isadModuleNum !== null) {
+    return resolveIsadAnimationByModule(isadModuleNum);
+  }
+
+  // 4. Existing Networking module mapping (100% preserved)
   if (typeof moduleNumber === "number" && Number.isFinite(moduleNumber)) {
     if (moduleNumber <= 2) return "packet_flow";
     if (moduleNumber === 3) return "arp_resolution";

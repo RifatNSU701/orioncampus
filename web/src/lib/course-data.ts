@@ -4,6 +4,9 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import {
   CYBERSECURITY_CLASS_META,
   CYBERSECURITY_COURSE_SLUG,
+  ISAD_CLASS_META,
+  ISAD_COURSE_SLUG,
+  ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
   type ClassMilestoneMeta,
 } from "@/lib/course-constants";
@@ -11,6 +14,9 @@ import {
 export {
   CYBERSECURITY_CLASS_META,
   CYBERSECURITY_COURSE_SLUG,
+  ISAD_CLASS_META,
+  ISAD_COURSE_SLUG,
+  ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
   type ClassMilestoneMeta,
 };
@@ -119,12 +125,20 @@ export function resolveCourseSlugFromTrack(track?: string | null): string {
   ) {
     return CYBERSECURITY_COURSE_SLUG;
   }
+  if (
+    normalized === ISAD_SECTOR_SLUG ||
+    normalized === "isad" ||
+    normalized === ISAD_COURSE_SLUG
+  ) {
+    return ISAD_COURSE_SLUG;
+  }
   return NETWORKING_COURSE_SLUG;
 }
 
 function getCourseShortLabel(slug: string, sectorTitle?: string): string {
   if (slug === NETWORKING_COURSE_SLUG) return "Networking";
   if (slug === CYBERSECURITY_COURSE_SLUG) return "Cybersecurity";
+  if (slug === ISAD_COURSE_SLUG) return "Systems Analysis & Design";
   return sectorTitle || slug;
 }
 
@@ -226,7 +240,9 @@ export async function fetchCourseHubData(
       const migrationHint =
         courseSlug === CYBERSECURITY_COURSE_SLUG
           ? "The Cybersecurity course has not been seeded yet. Run supabase/migrations/007_cybersecurity_foundation_and_roadmap.sql in your Supabase SQL editor."
-          : "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.";
+          : courseSlug === ISAD_COURSE_SLUG
+            ? "The Systems Analysis & Design course has not been seeded yet. Run supabase/migrations/014_isad_course_roadmap_and_exams.sql in your Supabase SQL editor."
+            : "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.";
       return {
         configured: true,
         error: migrationHint,

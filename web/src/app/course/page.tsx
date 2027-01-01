@@ -8,12 +8,17 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Layers,
   Network,
   Shield,
 } from "lucide-react";
 import {
+  CYBERSECURITY_CLASS_META,
   CYBERSECURITY_COURSE_SLUG,
   fetchCourseHubData,
+  ISAD_CLASS_META,
+  ISAD_COURSE_SLUG,
+  ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
   resolveCourseSlugFromTrack,
 } from "@/lib/course-data";
@@ -26,7 +31,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = {
   title: "Courses",
   description:
-    "Explore OrionCampus flagship Zero-to-Advanced courses in Networking and Cybersecurity.",
+    "Explore OrionCampus flagship Zero-to-Advanced courses in Networking, Cybersecurity, and Systems Analysis & Design.",
 };
 
 function CourseLoadingState() {
@@ -55,6 +60,13 @@ async function CourseHubContent({
   const resolvedSearch = await searchParams;
   const activeCourseSlug = resolveCourseSlugFromTrack(resolvedSearch.track);
   const isCyber = activeCourseSlug === CYBERSECURITY_COURSE_SLUG;
+  const isIsad = activeCourseSlug === ISAD_COURSE_SLUG;
+  const isMultiClass = isCyber || isIsad;
+  const activeTrackHref = isCyber
+    ? "/course?track=cybersecurity"
+    : isIsad
+      ? `/course?track=${ISAD_SECTOR_SLUG}`
+      : "/course";
   const data = await fetchCourseHubData(activeCourseSlug);
 
   if (data.error || !data.course) {
@@ -64,7 +76,7 @@ async function CourseHubContent({
           <Link
             href="/course"
             className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              !isCyber
+              !isMultiClass
                 ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
                 : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40"
             }`}
@@ -83,6 +95,17 @@ async function CourseHubContent({
             <Shield className="h-3.5 w-3.5" aria-hidden="true" />
             Cybersecurity
           </Link>
+          <Link
+            href={`/course?track=${ISAD_SECTOR_SLUG}`}
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              isIsad
+                ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            Systems Analysis &amp; Design
+          </Link>
         </div>
 
         <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-6 sm:p-8">
@@ -100,10 +123,10 @@ async function CourseHubContent({
                   "Apply the course seed migration in Supabase to load this flagship course."}
               </p>
               <Link
-                href={isCyber ? "/course" : "/"}
+                href={isMultiClass ? "/course" : "/"}
                 className="mt-5 inline-flex items-center rounded-md bg-[#1B3B8C] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
               >
-                {isCyber ? "View Networking Course" : "Back to Home"}
+                {isMultiClass ? "View Networking Course" : "Back to Home"}
               </Link>
             </div>
           </div>
@@ -135,14 +158,10 @@ async function CourseHubContent({
   const ctaHref = isCourseCompleted
     ? data.allLessons[0]
       ? `/course/${data.allLessons[0].slug}`
-      : isCyber
-        ? "/course?track=cybersecurity"
-        : "/course"
+      : activeTrackHref
     : nextLesson
       ? `/course/${nextLesson.slug}`
-      : isCyber
-        ? "/course?track=cybersecurity"
-        : "/course";
+      : activeTrackHref;
 
   const initialOpenPhaseTitle = nextLesson?.phaseTitle;
   const totalHours = Math.round((data.totalEstimatedMinutes / 60) * 10) / 10;
@@ -167,10 +186,13 @@ async function CourseHubContent({
   const networkingFinalExam =
     examStatuses.find((item) => item.exam.examType === "course_final") ?? null;
 
-  const signInNext = isCyber ? "/course?track=cybersecurity" : "/course";
+  const signInNext = activeTrackHref;
   const hasCyberPublished =
     isCyber ||
     data.availableCourses.some((c) => c.slug === CYBERSECURITY_COURSE_SLUG);
+  const hasIsadPublished =
+    isIsad ||
+    data.availableCourses.some((c) => c.slug === ISAD_COURSE_SLUG);
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -180,13 +202,13 @@ async function CourseHubContent({
           <Link
             href="/course"
             className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-              !isCyber
+              !isMultiClass
                 ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
                 : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40 hover:bg-[#FAF9F6]"
             }`}
           >
             <Network className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Networking (Active)</span>
+            <span>Networking</span>
           </Link>
 
           <Link
@@ -200,7 +222,21 @@ async function CourseHubContent({
             }`}
           >
             <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Cybersecurity (Active)</span>
+            <span>Cybersecurity</span>
+          </Link>
+
+          <Link
+            href={`/course?track=${ISAD_SECTOR_SLUG}`}
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+              isIsad
+                ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                : hasIsadPublished
+                  ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D] hover:bg-[#DCFCE7]"
+                  : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/40 hover:bg-[#FAF9F6]"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Systems Analysis &amp; Design</span>
           </Link>
         </div>
 
@@ -219,9 +255,9 @@ async function CourseHubContent({
                 {data.course.sectorTitle} Flagship &middot;{" "}
                 {data.course.levelRange}
               </span>
-              {isCyber && (
+              {isMultiClass && (
                 <span className="inline-flex items-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 text-xs font-medium text-[#1B3B8C]">
-                  4-Class Roadmap
+                  {isIsad ? "2-Class Roadmap" : "4-Class Roadmap"}
                 </span>
               )}
               {isCourseCompleted && (
@@ -246,7 +282,7 @@ async function CourseHubContent({
                   className="h-4 w-4 text-[#1B3B8C]"
                   aria-hidden="true"
                 />
-                {isCyber ? "4 classes · " : ""}
+                {isIsad ? "2 classes · " : isCyber ? "4 classes · " : ""}
                 {data.phases.length} phases &middot; {totalLessons} modules
               </span>
               <span className="inline-flex items-center gap-1.5 tabular-nums">
@@ -305,16 +341,20 @@ async function CourseHubContent({
       <section className="mt-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <h2 className="font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">
-            {isCyber ? "4-Class Curriculum Roadmap" : "Course Curriculum"}
+            {isIsad
+              ? "2-Class Curriculum Roadmap"
+              : isCyber
+                ? "4-Class Curriculum Roadmap"
+                : "Course Curriculum"}
           </h2>
-          {isCyber && (
+          {isMultiClass && (
             <span className="text-xs text-[#64748B]">
-              Filter by class to focus on one career milestone at a time.
+              Filter by class to focus on one phase milestone at a time.
             </span>
           )}
         </div>
 
-        {isCyber ? (
+        {isMultiClass ? (
           <CybersecurityCurriculumClient
             phases={data.phases}
             completedLessonIds={data.completedLessonIds}
@@ -322,6 +362,14 @@ async function CourseHubContent({
             examStatuses={examStatuses}
             courseSlug={activeCourseSlug}
             initialOpenPhaseTitle={initialOpenPhaseTitle}
+            classMeta={isIsad ? ISAD_CLASS_META : CYBERSECURITY_CLASS_META}
+            allClassesLabel={isIsad ? "All 2 Classes" : "All 4 Classes"}
+            overviewCols={isIsad ? 2 : 4}
+            certificateLockHint={
+              isIsad
+                ? "Unlocks only after you pass the Systems Analysis & Design Course Final Exam."
+                : "Unlocks only after you pass the Cybersecurity Mastery Course Final Exam."
+            }
           />
         ) : (
           <CourseAccordion

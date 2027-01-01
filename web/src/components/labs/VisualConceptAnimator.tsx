@@ -11,12 +11,17 @@ import {
 import {
   ANIMATION_META,
   CYBER_ANIMATION_KEYS,
+  ISAD_ANIMATION_KEYS,
   type AnimationKey,
 } from "@/lib/animation-map";
 import {
   CYBER_STEPS_BY_KEY,
   renderCyberScene,
 } from "@/components/labs/cyber-animation-scenes";
+import {
+  ISAD_STEPS_BY_KEY,
+  renderIsadScene,
+} from "@/components/labs/isad-animation-scenes";
 
 interface VisualConceptAnimatorProps {
   animationKey: AnimationKey;
@@ -37,6 +42,7 @@ const SPEED_OPTIONS: Array<{ label: string; value: number }> = [
 
 const STEPS_BY_KEY: Record<AnimationKey, AnimationStep[]> = {
   ...CYBER_STEPS_BY_KEY,
+  ...ISAD_STEPS_BY_KEY,
   packet_flow: [
     {
       headline: "Browser creates the web request",
@@ -1160,6 +1166,9 @@ export function VisualConceptAnimator({
       case "mikrotik_cloud":
         return renderMikrotikCloud(stepIndex);
       default:
+        if (ISAD_ANIMATION_KEYS.has(animationKey)) {
+          return renderIsadScene(animationKey, stepIndex);
+        }
         return renderCyberScene(animationKey, stepIndex);
     }
   }
@@ -1309,7 +1318,8 @@ export function VisualConceptAnimator({
         </p>
         <div className="mt-3.5">
           <span className="mb-1 block text-[10.5px] font-semibold tracking-wider text-[#64748B] uppercase">
-            {CYBER_ANIMATION_KEYS.has(animationKey)
+            {CYBER_ANIMATION_KEYS.has(animationKey) ||
+            ISAD_ANIMATION_KEYS.has(animationKey)
               ? "What changed in this step"
               : "What changed in the network"}
           </span>

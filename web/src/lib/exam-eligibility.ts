@@ -1,6 +1,10 @@
 import "server-only";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
-import { NETWORKING_COURSE_SLUG } from "@/lib/course-constants";
+import {
+  ISAD_COURSE_SLUG,
+  ISAD_SECTOR_SLUG,
+  NETWORKING_COURSE_SLUG,
+} from "@/lib/course-constants";
 import {
   FALLBACK_EXAM_DEFINITIONS,
   NETWORKING_FINAL_EXAM_SLUG,
@@ -54,6 +58,9 @@ function getCourseHrefFromSlug(courseSlug: string): string {
   if (courseSlug === NETWORKING_COURSE_SLUG) return "/course";
   if (courseSlug === "complete-cybersecurity-mastery") {
     return "/course?track=cybersecurity";
+  }
+  if (courseSlug === ISAD_COURSE_SLUG) {
+    return `/course?track=${ISAD_SECTOR_SLUG}`;
   }
   return `/course?track=${encodeURIComponent(courseSlug)}`;
 }

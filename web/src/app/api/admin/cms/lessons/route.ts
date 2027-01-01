@@ -99,6 +99,8 @@ export async function GET() {
     if (b.slug === "complete-networking-mastery") return 1;
     if (a.slug === "complete-cybersecurity-mastery") return -1;
     if (b.slug === "complete-cybersecurity-mastery") return 1;
+    if (a.slug === "complete-isad-mastery") return -1;
+    if (b.slug === "complete-isad-mastery") return 1;
     return a.title.localeCompare(b.title);
   });
   const courseRank = new Map<string, number>();

@@ -34,6 +34,7 @@ interface CmsModule {
 
 function getCourseBadge(courseSlug?: string): string {
   if (courseSlug === "complete-cybersecurity-mastery") return "CYB";
+  if (courseSlug === "complete-isad-mastery") return "ISAD";
   if (courseSlug === "complete-networking-mastery") return "NET";
   return "CRS";
 }

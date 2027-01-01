@@ -3,7 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Clock, FlaskConical } from "lucide-react";
-import { CYBERSECURITY_COURSE_SLUG } from "@/lib/course-constants";
+import {
+  CYBERSECURITY_COURSE_SLUG,
+  ISAD_COURSE_SLUG,
+  ISAD_SECTOR_SLUG,
+} from "@/lib/course-constants";
 import type { LessonDetailData } from "@/lib/course-data";
 import { resolveAnimationKey } from "@/lib/animation-map";
 import { LessonSidebar } from "@/components/LessonSidebar";
@@ -32,8 +36,18 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
   const { currentLesson } = data;
   const isCurrentCompleted = completedIds.includes(currentLesson.id);
   const isCyber = data.course?.slug === CYBERSECURITY_COURSE_SLUG;
-  const courseHref = isCyber ? "/course?track=cybersecurity" : "/course";
-  const courseLabel = isCyber ? "Cybersecurity Course" : "Networking Course";
+  const isIsad = data.course?.slug === ISAD_COURSE_SLUG;
+  const isMultiClass = isCyber || isIsad;
+  const courseHref = isCyber
+    ? "/course?track=cybersecurity"
+    : isIsad
+      ? `/course?track=${ISAD_SECTOR_SLUG}`
+      : "/course";
+  const courseLabel = isCyber
+    ? "Cybersecurity Course"
+    : isIsad
+      ? "Systems Analysis & Design"
+      : "Networking Course";
   const courseTitle =
     data.course?.title ?? "Complete Networking Mastery: Zero to Advanced";
 
@@ -60,7 +74,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
             >
               {courseLabel}
             </Link>
-            {isCyber && (
+            {isMultiClass && (
               <>
                 <span aria-hidden="true">/</span>
                 <span>Class {currentLesson.yearNumber}</span>
@@ -77,7 +91,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
           {/* Header */}
           <header className="mt-4 border-b border-[#E2E8F0] pb-6">
             <div className="flex flex-wrap items-center gap-2.5">
-              {isCyber && (
+              {isMultiClass && (
                 <span className="inline-flex items-center rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2.5 py-0.5 font-mono text-xs font-medium text-[#1B3B8C]">
                   Class {currentLesson.yearNumber}
                 </span>

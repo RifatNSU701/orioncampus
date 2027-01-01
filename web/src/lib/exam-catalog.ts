@@ -1,6 +1,7 @@
 import "server-only";
 import {
   CYBERSECURITY_COURSE_SLUG,
+  ISAD_COURSE_SLUG,
   NETWORKING_COURSE_SLUG,
 } from "@/lib/course-constants";
 import {
@@ -16,6 +17,11 @@ import {
   CYBER_CLASS_4_EXAM_BANK,
   CYBER_COURSE_FINAL_EXAM_BANK,
 } from "@/lib/cybersecurity-exam-bank";
+import {
+  ISAD_CLASS_1_EXAM_BANK,
+  ISAD_CLASS_2_EXAM_BANK,
+  ISAD_COURSE_FINAL_EXAM_BANK,
+} from "@/lib/isad-exam-bank";
 import type { ExamType, PublicExamQuestion } from "@/lib/exam-types";
 
 export interface FallbackExamSeed {
@@ -113,6 +119,45 @@ export const FALLBACK_EXAM_DEFINITIONS: FallbackExamSeed[] = [
     timeLimitMinutes: 45,
     unlocksCertificate: true,
   },
+  {
+    courseSlug: ISAD_COURSE_SLUG,
+    slug: "isad-class-1-final",
+    title: "Class 1 Final Exam: Analysis, Scheduling & Process Modeling",
+    examType: "class_final",
+    classNumber: 1,
+    sequenceOrder: 1,
+    minModuleCompletionPct: 80,
+    passScorePct: 70,
+    questionCount: ISAD_CLASS_1_EXAM_BANK.length,
+    timeLimitMinutes: 30,
+    unlocksCertificate: false,
+  },
+  {
+    courseSlug: ISAD_COURSE_SLUG,
+    slug: "isad-class-2-final",
+    title: "Class 2 Final Exam: UML Architecture, DFD, EVM & Risk",
+    examType: "class_final",
+    classNumber: 2,
+    sequenceOrder: 2,
+    minModuleCompletionPct: 80,
+    passScorePct: 70,
+    questionCount: ISAD_CLASS_2_EXAM_BANK.length,
+    timeLimitMinutes: 30,
+    unlocksCertificate: false,
+  },
+  {
+    courseSlug: ISAD_COURSE_SLUG,
+    slug: "isad-course-final",
+    title: "Systems Analysis & Design Course Final Exam",
+    examType: "course_final",
+    classNumber: null,
+    sequenceOrder: 3,
+    minModuleCompletionPct: 80,
+    passScorePct: 70,
+    questionCount: ISAD_COURSE_FINAL_EXAM_BANK.length,
+    timeLimitMinutes: 45,
+    unlocksCertificate: true,
+  },
 ];
 
 const EXAM_BANK_BY_SLUG: Record<string, ExamQuestion[]> = {
@@ -122,6 +167,9 @@ const EXAM_BANK_BY_SLUG: Record<string, ExamQuestion[]> = {
   "cybersecurity-class-3-final": CYBER_CLASS_3_EXAM_BANK,
   "cybersecurity-class-4-final": CYBER_CLASS_4_EXAM_BANK,
   "cybersecurity-course-final": CYBER_COURSE_FINAL_EXAM_BANK,
+  "isad-class-1-final": ISAD_CLASS_1_EXAM_BANK,
+  "isad-class-2-final": ISAD_CLASS_2_EXAM_BANK,
+  "isad-course-final": ISAD_COURSE_FINAL_EXAM_BANK,
 };
 
 export function getExamQuestionBank(examSlug: string): ExamQuestion[] | null {
@@ -143,6 +191,7 @@ export function getPublicExamQuestionsBySlug(
 export function getCertificatePrefixForCourse(courseSlug: string): string {
   if (courseSlug === NETWORKING_COURSE_SLUG) return "NET";
   if (courseSlug === CYBERSECURITY_COURSE_SLUG) return "CYB";
+  if (courseSlug === ISAD_COURSE_SLUG) return "ISAD";
   const cleaned = courseSlug
     .replace(/^complete-/, "")
     .replace(/[^a-z0-9]/gi, "")

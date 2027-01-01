@@ -71,9 +71,9 @@ async function LabsHubContent() {
           Interactive Practice Labs
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#475569]">
-          Hands-on Networking and Cybersecurity workbenches: practice
-          subnetting, packet forensics, Linux and Windows audit consoles,
-          server-verified security challenges, and plain-English scenario
+          Hands-on Networking, Cybersecurity, and Systems Analysis &amp; Design
+          workbenches: practice subnetting, packet forensics, security audits,
+          CPM/PERT scheduling, feasibility math, UML/SRS checks, and scenario
           quizzes.
         </p>
       </header>

@@ -9,19 +9,22 @@ import {
   Cog,
   Dna,
   FlaskConical,
+  Layers,
   Network,
   Shield,
 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import {
   CYBERSECURITY_COURSE_SLUG,
+  ISAD_COURSE_SLUG,
+  ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
 } from "@/lib/course-constants";
 
 export const metadata: Metadata = {
   title: "Courses",
   description:
-    "Browse OrionCampus flagship Zero-to-Advanced courses across Networking, Cybersecurity, and upcoming scientific disciplines.",
+    "Browse OrionCampus flagship Zero-to-Advanced courses across Networking, Cybersecurity, Systems Analysis & Design, and upcoming disciplines.",
 };
 
 interface CourseProgressCard {
@@ -145,6 +148,11 @@ async function CoursesCatalogContent() {
     CYBERSECURITY_COURSE_SLUG
   ) ?? { completed: 0, total: 64 };
 
+  const isadCounts = lessonCountsByCourseSlug.get(ISAD_COURSE_SLUG) ?? {
+    completed: 0,
+    total: 25,
+  };
+
   const activeCourses: CourseProgressCard[] = [
     {
       slug: NETWORKING_COURSE_SLUG,
@@ -170,6 +178,18 @@ async function CoursesCatalogContent() {
       lessonsCompleted: cyberCounts.completed,
       lessonsTotal: cyberCounts.total,
     },
+    {
+      slug: ISAD_COURSE_SLUG,
+      sectorSlug: ISAD_SECTOR_SLUG,
+      title: "Complete Information System Analysis & Design: Zero to Advanced",
+      description:
+        "A structured 2-Class, 8-Phase, 25-Module roadmap covering SDLC, feasibility, CPM/PERT scheduling, requirements engineering, UML modeling, balanced DFDs, EVM, and risk.",
+      metaLabel: "2 Classes · 8 Phases · 25 Modules · 3 Exams",
+      href: `/course?track=${ISAD_SECTOR_SLUG}`,
+      tags: ["CPM / PERT", "SRS & Use Cases", "UML & DFD", "EVM & Risk"],
+      lessonsCompleted: isadCounts.completed,
+      lessonsTotal: isadCounts.total,
+    },
   ];
 
   return (
@@ -189,7 +209,7 @@ async function CoursesCatalogContent() {
       </header>
 
       {/* Active Flagship Courses */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {activeCourses.map((course) => {
           const pct =
             course.lessonsTotal > 0
@@ -197,7 +217,12 @@ async function CoursesCatalogContent() {
                   (course.lessonsCompleted / course.lessonsTotal) * 100
                 )
               : 0;
-          const Icon = course.sectorSlug === "cybersecurity" ? Shield : Network;
+          const Icon =
+            course.sectorSlug === "cybersecurity"
+              ? Shield
+              : course.sectorSlug === ISAD_SECTOR_SLUG
+                ? Layers
+                : Network;
 
           return (
             <article

@@ -3,7 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Award, CheckCircle2, Lock } from "lucide-react";
-import { CYBERSECURITY_CLASS_META } from "@/lib/course-constants";
+import {
+  CYBERSECURITY_CLASS_META,
+  type ClassMilestoneMeta,
+} from "@/lib/course-constants";
 import type { PhaseGroup } from "@/lib/course-data";
 import type { ExamEligibilityStatus } from "@/lib/exam-types";
 import { CourseAccordion } from "@/components/CourseAccordion";
@@ -16,6 +19,11 @@ interface CybersecurityCurriculumClientProps {
   examStatuses: ExamEligibilityStatus[];
   courseSlug: string;
   initialOpenPhaseTitle?: string;
+  classMeta?: ClassMilestoneMeta[];
+  allClassesLabel?: string;
+  overviewCols?: 2 | 4;
+  certificateDescription?: string;
+  certificateLockHint?: string;
 }
 
 export function CybersecurityCurriculumClient({
@@ -25,6 +33,11 @@ export function CybersecurityCurriculumClient({
   examStatuses,
   courseSlug,
   initialOpenPhaseTitle,
+  classMeta = CYBERSECURITY_CLASS_META,
+  allClassesLabel,
+  overviewCols = 4,
+  certificateDescription,
+  certificateLockHint,
 }: CybersecurityCurriculumClientProps) {
   const [selectedClass, setSelectedClass] = useState<number | "all">("all");
   const completedSet = useMemo(
@@ -32,8 +45,17 @@ export function CybersecurityCurriculumClient({
     [completedLessonIds]
   );
 
+  const totalModulesCount = phases.reduce((sum, p) => sum + p.modules.length, 0);
+  const resolvedAllLabel = allClassesLabel ?? `All ${classMeta.length} Classes`;
+  const resolvedCertDesc =
+    certificateDescription ??
+    `Pass all ${classMeta.length} Class Final Exams and complete at least 80% of all ${totalModulesCount} modules to unlock the Course Final Exam. Your official OrionCampus Certificate unlocks only after passing the Course Final Exam.`;
+  const resolvedCertLockHint =
+    certificateLockHint ??
+    "Unlocks only after you pass the Cybersecurity Mastery Course Final Exam.";
+
   const classStats = useMemo(() => {
-    return CYBERSECURITY_CLASS_META.map((meta) => {
+    return classMeta.map((meta) => {
       const classPhases = phases.filter(
         (phase) => phase.yearNumber === meta.classNumber
       );
@@ -62,7 +84,7 @@ export function CybersecurityCurriculumClient({
         classExam,
       };
     });
-  }, [phases, completedSet, examStatuses]);
+  }, [classMeta, phases, completedSet, examStatuses]);
 
   const courseFinalExam = useMemo(
     () =>
@@ -93,14 +115,13 @@ export function CybersecurityCurriculumClient({
               : "border-[#CBD5E1] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1B3B8C]/50 hover:bg-[#FAF9F6]"
           }`}
         >
-          <span>All 4 Classes</span>
+          <span>{resolvedAllLabel}</span>
           <span
             className={`font-mono text-[11px] tabular-nums ${
               selectedClass === "all" ? "text-[#DBEAFE]" : "text-[#64748B]"
             }`}
           >
-            {completedLessonIds.length}/
-            {phases.reduce((sum, p) => sum + p.modules.length, 0)}
+            {completedLessonIds.length}/{totalModulesCount}
           </span>
         </button>
 
@@ -135,9 +156,13 @@ export function CybersecurityCurriculumClient({
         })}
       </div>
 
-      {/* Overview Grid when All 4 Classes selected */}
+      {/* Overview Grid when All Classes selected */}
       {selectedClass === "all" && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div
+          className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${
+            overviewCols === 4 ? "lg:grid-cols-4" : ""
+          }`}
+        >
           {classStats.map((cls) => {
             const isComplete = cls.total > 0 && cls.completed >= cls.total;
             return (
@@ -276,8 +301,10 @@ export function CybersecurityCurriculumClient({
         })}
       </div>
 
-      {/* Course Final Exam & Official Certificate Unlock Block (below Class 4) */}
-      {(selectedClass === "all" || selectedClass === 4) && courseFinalExam && (
+      {/* Course Final Exam & Official Certificate Unlock Block (below final Class) */}
+      {(selectedClass === "all" ||
+        selectedClass === classMeta[classMeta.length - 1]?.classNumber) &&
+        courseFinalExam && (
         <section className="space-y-5 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6 sm:p-8">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
@@ -288,10 +315,7 @@ export function CybersecurityCurriculumClient({
               Course Final Exam &amp; Official Certificate
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-              Pass all four Class Final Exams and complete at least 80% of all
-              64 modules to unlock the Course Final Exam. Your official
-              OrionCampus Certificate unlocks only after passing the Course
-              Final Exam.
+              {resolvedCertDesc}
             </p>
           </div>
 
@@ -328,7 +352,7 @@ export function CybersecurityCurriculumClient({
                 <p className="mt-0.5 text-xs leading-relaxed text-[#475569]">
                   {certificateUnlocked
                     ? `Verification ID: ${courseFinalExam.certificateCode}`
-                    : "Unlocks only after you pass the Cybersecurity Mastery Course Final Exam."}
+                    : resolvedCertLockHint}
                 </p>
               </div>
             </div>

@@ -1,5 +1,7 @@
 export const NETWORKING_COURSE_SLUG = "complete-networking-mastery";
 export const CYBERSECURITY_COURSE_SLUG = "complete-cybersecurity-mastery";
+export const ISAD_COURSE_SLUG = "complete-isad-mastery";
+export const ISAD_SECTOR_SLUG = "systems-analysis-design";
 
 export interface ClassMilestoneMeta {
   classNumber: number;
@@ -9,6 +11,27 @@ export interface ClassMilestoneMeta {
   phaseRange: string;
   moduleRange: string;
 }
+
+export const ISAD_CLASS_META: ClassMilestoneMeta[] = [
+  {
+    classNumber: 1,
+    label: "Class 1",
+    roleTitle: "Foundations, Scheduling, Requirements & Process Modeling",
+    summary:
+      "Turn business goals into structured plans using SDLC, WBS, feasibility, CPM/PERT math, testable SRS documents, Use Cases, and Activity Diagrams.",
+    phaseRange: "Phases 1-4",
+    moduleRange: "M01-M12",
+  },
+  {
+    classNumber: 2,
+    label: "Class 2",
+    roleTitle: "UML Design, Architecture, Data Flow, EVM & Risk",
+    summary:
+      "Design complete software blueprints with State, Class, Sequence, Component, and Deployment diagrams, balanced DFDs, EVM forecasting, and risk governance.",
+    phaseRange: "Phases 5-8",
+    moduleRange: "M13-M25",
+  },
+];
 
 export const CYBERSECURITY_CLASS_META: ClassMilestoneMeta[] = [
   {

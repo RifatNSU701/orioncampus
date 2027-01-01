@@ -213,12 +213,13 @@ export default function HomePage() {
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#475569]">
             We focus on depth and clarity instead of dozens of overlapping
-            classes. Networking and Cybersecurity are both active now, with core
-            sciences planned on the same simple structure.
+            classes. Networking, Cybersecurity, and Systems Analysis &amp;
+            Design are active now, with core sciences planned on the same
+            simple structure.
           </p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
           {/* Networking - Active */}
           <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7">
             <div>
@@ -235,7 +236,7 @@ export default function HomePage() {
                 Networking
               </h3>
               <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
-                1 Flagship Course &middot; Zero to Advanced
+                1 Flagship Course &middot; 23 Modules
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#475569]">
                 Understand how devices connect, get addresses, share data across
@@ -285,7 +286,7 @@ export default function HomePage() {
                 Cybersecurity
               </h3>
               <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
-                1 Flagship Course &middot; 4 Classes &middot; 64 Modules
+                4 Classes &middot; 64 Modules
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#475569]">
                 Progress from Jr. Security Analyst fundamentals through Bug
@@ -313,6 +314,55 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
               >
                 <span>Open Cybersecurity Course</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </article>
+
+          {/* Systems Analysis & Design - Active */}
+          <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7">
+            <div>
+              <div className="flex items-start justify-between gap-4">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
+                  <Layers className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-0.5 text-xs font-medium text-[#15803D]">
+                  Active
+                </span>
+              </div>
+
+              <h3 className="mt-5 font-serif text-2xl font-semibold text-[#0F172A]">
+                Systems Analysis &amp; Design
+              </h3>
+              <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
+                2 Classes &middot; 25 Modules
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-[#475569]">
+                Turn real business needs into clear, buildable software plans
+                covering SDLC, feasibility, CPM/PERT scheduling, requirements,
+                UML modeling, balanced DFDs, EVM tracking, and risk governance.
+              </p>
+
+              <div className="mt-5 flex flex-wrap gap-2">
+                {["SDLC & SRS", "CPM / PERT", "UML Suite", "DFD", "EVM & Risk"].map(
+                  (tag) => (
+                    <span
+                      key={tag}
+                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] text-[#334155]"
+                    >
+                      {tag}
+                    </span>
+                  )
+                )}
+              </div>
+            </div>
+
+            <div className="mt-7 border-t border-[#E2E8F0] pt-5">
+              <Link
+                href="/course?track=systems-analysis-design"
+                className="inline-flex items-center gap-2 text-sm font-medium text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
+              >
+                <span>Open ISAD Course</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
