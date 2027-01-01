@@ -873,15 +873,20 @@ export function AdminStudentDossierDrawer({
                 return (
                   <div
                     key={cp.course_slug}
-                    className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4"
+                    className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4 sm:p-5"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-[#0F172A]">
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-sm font-semibold text-[#0F172A]">
                           {cp.course_title}
                         </span>
+                        <span className="shrink-0 font-mono text-xs font-semibold text-[#1B3B8C] tabular-nums">
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase whitespace-nowrap ${
                             cp.enrollment_status === "completed"
                               ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
                               : cp.enrollment_status === "enrolled"
@@ -896,7 +901,7 @@ export function AdminStudentDossierDrawer({
                               : "Not Enrolled"}
                         </span>
                         <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap ${
                             cp.evaluation_completed
                               ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
                               : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
@@ -906,12 +911,9 @@ export function AdminStudentDossierDrawer({
                           {cp.evaluation_completed ? "Completed" : "Pending"}
                         </span>
                       </div>
-                      <span className="font-mono text-xs font-semibold text-[#1B3B8C] tabular-nums">
-                        {pct}%
-                      </span>
                     </div>
 
-                    <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                    <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
                       <div
                         className={`h-full rounded-full ${
                           pct >= 100 ? "bg-[#15803D]" : "bg-[#1B3B8C]"
@@ -920,50 +922,79 @@ export function AdminStudentDossierDrawer({
                       />
                     </div>
 
-                    <p className="mt-2 text-[11px] text-[#475569] tabular-nums">
+                    <p className="mt-2.5 text-xs text-[#475569] tabular-nums">
                       Modules: {cp.modules_completed} / {cp.modules_total}{" "}
                       &middot; Labs: {cp.labs_passed} / {cp.labs_total} &middot;
                       Exams Passed: {cp.exams_passed}
                     </p>
 
-                    <div className="mt-2 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                    <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
                         <span className="font-semibold text-[#0F172A]">
-                          Weighted Grade:{" "}
-                          <span
-                            className={
-                              cp.weighted_passed
-                                ? "font-mono text-[#15803D]"
-                                : "font-mono text-[#1B3B8C]"
-                            }
-                          >
-                            {cp.weighted_total_score.toFixed(1)}% / 100%
-                          </span>
+                          Weighted Grade
                         </span>
-                        <span className="font-mono text-[10px] text-[#64748B]">
-                          {cp.grading_model === "physics_four_tier" ? (
-                            <>
-                              Sub-Modules{" "}
-                              {(cp.weighted_sub_module_score ?? 0).toFixed(1)}
-                              %/15% &middot; Quizzes{" "}
-                              {(cp.weighted_quiz_score ?? 0).toFixed(1)}%/20%
-                              &middot; Phases{" "}
-                              {(cp.weighted_phase_score ?? 0).toFixed(1)}%/30%
-                              &middot; Final {cp.weighted_final_score.toFixed(1)}
-                              %/35%
-                            </>
-                          ) : (
-                            <>
-                              Modules {cp.weighted_module_score.toFixed(1)}%/45%
-                              &middot; Labs {cp.weighted_lab_score.toFixed(1)}
-                              %/20% &middot; Final{" "}
-                              {cp.weighted_final_score.toFixed(1)}%/35%
-                            </>
-                          )}
+                        <span
+                          className={
+                            cp.weighted_passed
+                              ? "font-mono text-sm font-semibold text-[#15803D]"
+                              : "font-mono text-sm font-semibold text-[#1B3B8C]"
+                          }
+                        >
+                          {cp.weighted_total_score.toFixed(1)}% / 100%
                         </span>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2 text-[11px]">
+                      {cp.grading_model === "physics_four_tier" ? (
+                        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <div className="rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-2 text-[11px] tabular-nums">
+                            <p className="text-[#64748B]">Sub-Modules</p>
+                            <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                              {(cp.weighted_sub_module_score ?? 0).toFixed(1)}% / 15%
+                            </p>
+                          </div>
+                          <div className="rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-2 text-[11px] tabular-nums">
+                            <p className="text-[#64748B]">Quizzes</p>
+                            <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                              {(cp.weighted_quiz_score ?? 0).toFixed(1)}% / 20%
+                            </p>
+                          </div>
+                          <div className="rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-2 text-[11px] tabular-nums">
+                            <p className="text-[#64748B]">Phases</p>
+                            <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                              {(cp.weighted_phase_score ?? 0).toFixed(1)}% / 30%
+                            </p>
+                          </div>
+                          <div className="rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-2 text-[11px] tabular-nums">
+                            <p className="text-[#64748B]">Final</p>
+                            <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                              {cp.weighted_final_score.toFixed(1)}% / 35%
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <div className="rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-2 text-[11px] tabular-nums">
+                            <p className="text-[#64748B]">Modules</p>
+                            <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                              {cp.weighted_module_score.toFixed(1)}% / 45%
+                            </p>
+                          </div>
+                          <div className="rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-2 text-[11px] tabular-nums">
+                            <p className="text-[#64748B]">Labs</p>
+                            <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                              {cp.weighted_lab_score.toFixed(1)}% / 20%
+                            </p>
+                          </div>
+                          <div className="rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-2 text-[11px] tabular-nums">
+                            <p className="text-[#64748B]">Final</p>
+                            <p className="mt-0.5 font-mono font-semibold text-[#0F172A]">
+                              {cp.weighted_final_score.toFixed(1)}% / 35%
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-2.5 text-xs">
                         {cp.certificate_code ? (
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
@@ -1044,7 +1075,7 @@ export function AdminStudentDossierDrawer({
                       </div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-3">
+                    <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3">
                       {isEnrolled ? (
                         <button
                           type="button"
@@ -1131,7 +1162,7 @@ export function AdminStudentDossierDrawer({
                   {examAttempts.map((attempt) => (
                     <li
                       key={attempt.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                      className="flex flex-col gap-2 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
                         <p className="font-semibold text-[#0F172A]">

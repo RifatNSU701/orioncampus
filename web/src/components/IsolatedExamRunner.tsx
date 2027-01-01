@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { CourseGradebook } from "@/lib/gradebook";
+import { InlineMathText } from "@/components/LessonMarkdown";
 
 type QuestionSection =
   | "mcq"
@@ -62,8 +63,18 @@ interface GradedSectionSummary {
   question_count: number;
 }
 
+interface GradedQuestionFeedback {
+  id: string;
+  type: QuestionSection;
+  max_marks: number;
+  earned_marks: number;
+  correct: boolean;
+  feedback?: string;
+}
+
 interface GradedBreakdown {
   sections?: Record<QuestionSection, GradedSectionSummary>;
+  questions?: GradedQuestionFeedback[];
 }
 
 interface ClosedSessionResult {
@@ -776,7 +787,7 @@ export function IsolatedExamRunner({
 
       {/* Post-Submission Assessment Result View */}
       {!loading && !loadError && status !== "in_progress" && result && (
-        <main className="relative z-10 mx-auto max-w-3xl px-4 py-12 sm:px-6">
+        <main className="relative z-10 mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
             <div
               className={`h-1.5 w-full ${
@@ -879,6 +890,46 @@ export function IsolatedExamRunner({
                     })}
                 </div>
               )}
+
+              {/* Post-Submission Per-Question Feedback & Explanations */}
+              {Array.isArray(result.gradingBreakdown?.questions) &&
+                result.gradingBreakdown.questions.length > 0 && (
+                  <details className="rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] p-5">
+                    <summary className="cursor-pointer select-none text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
+                      Question-by-Question Feedback &amp; Explanations (
+                      {result.gradingBreakdown.questions.length})
+                    </summary>
+                    <ul className="mt-4 space-y-2.5">
+                      {result.gradingBreakdown.questions.map((qItem, idx) => (
+                        <li
+                          key={qItem.id || `q-feedback-${idx}`}
+                          className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-[#0F172A]">
+                              Q{idx + 1} &middot;{" "}
+                              {String(qItem.type || "question").replace(/_/g, " ")}
+                            </span>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                                qItem.correct
+                                  ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                              }`}
+                            >
+                              {qItem.earned_marks} / {qItem.max_marks} marks
+                            </span>
+                          </div>
+                          {qItem.feedback && (
+                            <p className="mt-2 leading-relaxed text-[#334155]">
+                              <InlineMathText content={qItem.feedback} />
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
 
               {/* Updated Course Weighted Gradebook */}
               {result.gradebook && (
@@ -1267,13 +1318,15 @@ export function IsolatedExamRunner({
                             Scenario Brief
                           </p>
                           <p className="mt-1">
-                            {currentQuestion.scenario_context}
+                            <InlineMathText
+                              content={currentQuestion.scenario_context}
+                            />
                           </p>
                         </div>
                       )}
 
                       <h2 className="mt-5 font-serif text-xl leading-snug font-semibold text-[#0F172A] sm:text-2xl">
-                        {currentQuestion.prompt}
+                        <InlineMathText content={currentQuestion.prompt} />
                       </h2>
                     </div>
 
@@ -1306,7 +1359,9 @@ export function IsolatedExamRunner({
                                 >
                                   {String.fromCharCode(65 + optIdx)}
                                 </span>
-                                <span className="leading-relaxed">{opt}</span>
+                                <span className="min-w-0 leading-relaxed">
+                                  <InlineMathText content={opt} />
+                                </span>
                               </button>
                             );
                           })}
@@ -1358,7 +1413,9 @@ export function IsolatedExamRunner({
                           <div className="mt-6 space-y-4">
                             {currentQuestion.input_hint && (
                               <p className="text-xs text-[#475569] select-none">
-                                {currentQuestion.input_hint}
+                                <InlineMathText
+                                  content={currentQuestion.input_hint}
+                                />
                               </p>
                             )}
                             <div>
@@ -1414,7 +1471,9 @@ export function IsolatedExamRunner({
                       <div className="mt-6 space-y-2">
                         {currentQuestion.input_hint && (
                           <p className="text-xs text-[#475569] select-none">
-                            {currentQuestion.input_hint}
+                            <InlineMathText
+                              content={currentQuestion.input_hint}
+                            />
                           </p>
                         )}
                         <textarea

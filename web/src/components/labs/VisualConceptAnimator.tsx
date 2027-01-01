@@ -40,7 +40,7 @@ interface AnimationStep {
 }
 
 const SPEED_OPTIONS: Array<{ label: string; value: number }> = [
-  { label: "0.75x", value: 0.75 },
+  { label: "0.5x", value: 0.5 },
   { label: "1x", value: 1 },
   { label: "1.5x", value: 1.5 },
 ];
@@ -1264,20 +1264,24 @@ function StepConceptAnimator({
             role="group"
             aria-label="Playback speed"
           >
-            {SPEED_OPTIONS.map((opt) => (
-              <button
-                key={opt.label}
-                type="button"
-                onClick={() => setSpeed(opt.value)}
-                className={`rounded px-2 py-1 font-mono text-[11px] font-medium transition-colors ${
-                  speed === opt.value
-                    ? "bg-[#FFFFFF] text-[#1B3B8C]"
-                    : "text-[#64748B] hover:text-[#0F172A]"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {SPEED_OPTIONS.map((opt) => {
+              const active = speed === opt.value;
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSpeed(opt.value)}
+                  className={`rounded px-2 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                    active
+                      ? "bg-[#1B3B8C] text-[#FFFFFF]"
+                      : "text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

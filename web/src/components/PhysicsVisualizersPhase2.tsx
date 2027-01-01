@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { type PhysicsPhase2AnimationKey } from "@/lib/animation-map";
+import { PhysicsPlaybackProvider } from "@/components/PhysicsVisualizerControls";
 import {
   ModeButton,
   SliderControl,
@@ -117,7 +118,7 @@ function ThermoCarnotViz() {
         { label: "Refrig. COP", value: `${copRef.toFixed(2)}`, tone: "slate" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Piston cylinder on left */}
         <text x="190" y="34" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#0F172A">
           Carnot Cylinder
@@ -256,7 +257,7 @@ function ElectrostaticsCapacitorViz() {
         { label: "Stored Energy (U)", value: `${energy_nJ.toFixed(1)} nJ`, tone: "green" },
       ]}
     >
-      <svg viewBox="0 0 760 280" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 280" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Battery wires */}
         <path d="M 100 105 V 68 H 210 M 100 165 V 202 H 210" fill="none" stroke="#0F172A" strokeWidth="2" />
         <line x1="84" y1="105" x2="116" y2="105" stroke="#1B3B8C" strokeWidth="3" />
@@ -396,7 +397,7 @@ function CurrentWheatstoneViz() {
         { label: "Deflection Angle", value: `${needleDeg.toFixed(1)} deg`, tone: "cobalt" },
       ]}
     >
-      <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Outer battery supply lines */}
         <path d={`M ${left.x} ${left.y} H 96 V 262 H 664 V 146 H ${right.x}`} fill="none" stroke="#94A3B8" strokeWidth="1.8" />
         <text x="96" y="134" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#1B3B8C">12 V</text>
@@ -516,7 +517,7 @@ function MagnetismLorentzViz() {
         { label: "Work Done by B", value: "0.00 J", tone: "slate" },
       ]}
     >
-      <svg viewBox="0 0 760 295" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 295" className="block h-auto w-full bg-[#FFFFFF]">
         <defs>
           <marker id="mArrC" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
             <path d="M 0 0 L 7 3.5 L 0 7 Z" fill="#1B3B8C" />
@@ -648,7 +649,7 @@ function InductionAcViz() {
       }
     >
       {mode === "generator" ? (
-        <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Magnets */}
           <rect x="44" y="96" width="52" height="104" rx="4" fill="#FFFBEB" stroke="#B45309" strokeWidth="2" />
           <text x="70" y="153" textAnchor="middle" fontSize="14" fontWeight="700" fill="#B45309">N</text>
@@ -688,7 +689,7 @@ function InductionAcViz() {
           <circle cx="350" cy={148 - Math.sin(theta) * 86} r="6" fill="#B45309" stroke="#FFFFFF" strokeWidth="2" />
         </svg>
       ) : (
-        <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Laminated soft iron core */}
           <rect x="200" y="56" width="360" height="178" rx="8" fill="#F1F5F9" stroke="#0F172A" strokeWidth="2.5" />
           <rect x="256" y="102" width="248" height="86" rx="4" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
@@ -841,7 +842,7 @@ function GeomOpticsPrismViz() {
       }
     >
       {mode === "prism" ? (
-        <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
           {/* White light beam */}
           <line x1="60" y1="158" x2="310" y2="128" stroke="#475569" strokeWidth="5" />
           <text x="155" y="128" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0F172A">
@@ -872,7 +873,7 @@ function GeomOpticsPrismViz() {
           </text>
         </svg>
       ) : (
-        <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Principal axis */}
           <line x1="20" y1={ly} x2="740" y2={ly} stroke="#94A3B8" strokeWidth="1.4" />
           {/* Focal markers */}
@@ -966,7 +967,7 @@ function PhysOpticsDoubleSlitViz() {
         { label: "Bright Order", value: "Delta x = n lambda", tone: "amber" },
       ]}
     >
-      <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
         <defs>
           <clipPath id="ydseClip">
             <rect x="170" y="18" width="440" height="254" />
@@ -1081,7 +1082,7 @@ function ModernPhotoelectricViz() {
         { label: "Stopping Voltage", value: emits ? `${kMax.toFixed(2)} V` : "No Emission", tone: emits ? "green" : "amber" },
       ]}
     >
-      <svg viewBox="0 0 760 280" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 280" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Evacuated chamber tube */}
         <rect x="130" y="64" width="500" height="156" rx="22" fill="#FAF9F6" stroke="#0F172A" strokeWidth="2.4" />
         {/* Cathode metal plate */}
@@ -1221,7 +1222,7 @@ function AtomicBohrViz() {
       }
     >
       {mode === "bohr" ? (
-        <svg viewBox="0 0 760 296" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 296" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Concentric shells */}
           {[1, 2, 3, 4, 5].map((n) => (
             <g key={`sh-${n}`}>
@@ -1273,7 +1274,7 @@ function AtomicBohrViz() {
           })}
         </svg>
       ) : (
-        <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Dot grid (40 parent/daughter atoms) */}
           <text x="175" y="34" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#0F172A">Sample Nuclei (40 atoms)</text>
           {Array.from({ length: 40 }, (_, i) => {
@@ -1436,7 +1437,7 @@ function ElectronicsDiodeViz() {
       }
     >
       {mode === "rectifier" ? (
-        <svg viewBox="0 0 760 280" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 280" className="block h-auto w-full bg-[#FFFFFF]">
           {/* AC Input wave */}
           <text x="195" y="42" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#0F172A">AC Input (Sine Wave)</text>
           <line x1="60" y1="108" x2="330" y2="108" stroke="#CBD5E1" />
@@ -1455,7 +1456,7 @@ function ElectronicsDiodeViz() {
           <text x="570" y="182" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="#B45309">V_dc = 0.637 V_m</text>
         </svg>
       ) : (
-        <svg viewBox="0 0 760 280" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 280" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Inputs */}
           <line x1="90" y1="112" x2="210" y2="112" stroke={inA ? "#15803D" : "#94A3B8"} strokeWidth="3" />
           <line x1="90" y1="168" x2="210" y2="168" stroke={inB ? "#15803D" : "#94A3B8"} strokeWidth="3" />
@@ -1575,7 +1576,7 @@ function AstrophysicsHubbleViz() {
       }
     >
       {mode === "hubble" ? (
-        <svg viewBox="0 0 760 290" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 290" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Expanding grid line */}
           <line x1="60" y1="108" x2="700" y2="108" stroke="#CBD5E1" strokeDasharray="4 4" />
           <circle cx="80" cy="108" r="10" fill="#1B3B8C" />
@@ -1609,7 +1610,7 @@ function AstrophysicsHubbleViz() {
           </text>
         </svg>
       ) : (
-        <svg viewBox="0 0 760 280" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 280" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Horizontal timeline */}
           <line x1="80" y1="128" x2="680" y2="128" stroke="#CBD5E1" strokeWidth="2" />
           {STAGES.map((st, idx) => {
@@ -1648,28 +1649,46 @@ function AstrophysicsHubbleViz() {
 export function PhysicsVisualizersPhase2({
   animationKey,
 }: PhysicsVisualizersPhase2Props) {
+  let content: ReactNode;
   switch (animationKey) {
     case "phys-thermo-carnot":
-      return <ThermoCarnotViz />;
+      content = <ThermoCarnotViz />;
+      break;
     case "phys-electrostatics-capacitor":
-      return <ElectrostaticsCapacitorViz />;
+      content = <ElectrostaticsCapacitorViz />;
+      break;
     case "phys-current-wheatstone":
-      return <CurrentWheatstoneViz />;
+      content = <CurrentWheatstoneViz />;
+      break;
     case "phys-magnetism-lorentz":
-      return <MagnetismLorentzViz />;
+      content = <MagnetismLorentzViz />;
+      break;
     case "phys-induction-ac":
-      return <InductionAcViz />;
+      content = <InductionAcViz />;
+      break;
     case "phys-geom-optics-prism":
-      return <GeomOpticsPrismViz />;
+      content = <GeomOpticsPrismViz />;
+      break;
     case "phys-phys-optics-doubleslit":
-      return <PhysOpticsDoubleSlitViz />;
+      content = <PhysOpticsDoubleSlitViz />;
+      break;
     case "phys-modern-photoelectric":
-      return <ModernPhotoelectricViz />;
+      content = <ModernPhotoelectricViz />;
+      break;
     case "phys-atomic-bohr":
-      return <AtomicBohrViz />;
+      content = <AtomicBohrViz />;
+      break;
     case "phys-electronics-diode":
-      return <ElectronicsDiodeViz />;
+      content = <ElectronicsDiodeViz />;
+      break;
     case "phys-astrophysics-hubble":
-      return <AstrophysicsHubbleViz />;
+      content = <AstrophysicsHubbleViz />;
+      break;
   }
+
+  return (
+    <PhysicsPlaybackProvider key={animationKey}>
+      {content}
+    </PhysicsPlaybackProvider>
+  );
 }

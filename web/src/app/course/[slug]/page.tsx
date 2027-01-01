@@ -29,7 +29,7 @@ export const metadata: Metadata = {
 
 function LessonLoadingState() {
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+    <section className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8">
         <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
           OrionCampus Lesson

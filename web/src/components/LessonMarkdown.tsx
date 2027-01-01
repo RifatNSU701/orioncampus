@@ -1,10 +1,94 @@
 import { isValidElement, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { Award, Lightbulb } from "lucide-react";
 
 interface LessonMarkdownProps {
   content: string;
+}
+
+interface InlineMathTextProps {
+  content: string;
+  className?: string;
+}
+
+const CODE_OR_DISPLAY_MATH_SPLIT_RE =
+  /(```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]*?\$\$)/g;
+
+const NON_MATH_DOLLAR_RE = new RegExp(
+  [
+    // Currency with thousands separators (e.g., $120,000 or $31,631.47)
+    String.raw`(?<!\\)\$(?=\d{1,3}(?:,\d{3})+(?:\.\d+)?)`,
+    // Currency with k/M/B or /yr /year /mo /month /day /hr /hour /unit suffix (e.g., $120k, $40/hr)
+    String.raw`(?<!\\)\$(?=\d[\d,]*(?:\.\d+)?(?:[kKmMbB]|\/(?:yr|year|mo|month|day|hr|hour|unit))\b)`,
+    // Currency directly before closing parenthesis/bracket (e.g., ($200), [amount > $200])
+    // Avoids commas/periods so math sequences like ($1, 2, 3, \dots$) and decimals like $0.01\text{ cm}$ stay intact.
+    String.raw`(?<!\\)\$(?=\d[\d,]*(?:\.\d+)?[\)\]])`,
+    // Well-known non-math identifiers (NTFS artifacts, Suricata variables)
+    String.raw`(?<!\\)\$(?=(?:MFT|UsnJrnl|STANDARD_INFORMATION|FILE_NAME|HOME_NET|EXTERNAL_NET)\b)`,
+  ].join("|"),
+  "g"
+);
+
+/**
+ * Protects literal currency amounts and shell/forensic identifiers (such as
+ * $120,000, $40k/yr, ($200), or $MFT) from being parsed as inline LaTeX math,
+ * while leaving real inline ($...$), display ($$...$$), and code blocks intact.
+ */
+export function preprocessMathMarkdown(input: string): string {
+  if (!input || !input.includes("$")) return input;
+  return input
+    .split(CODE_OR_DISPLAY_MATH_SPLIT_RE)
+    .map((segment, index) => {
+      // Odd indexes match fenced code, inline code, or display math ($$...$$).
+      if (index % 2 === 1) return segment;
+      return segment.replace(NON_MATH_DOLLAR_RE, "\\$");
+    })
+    .join("");
+}
+
+const KATEX_PLUGIN_OPTIONS = {
+  strict: false,
+  throwOnError: false,
+} as const;
+
+export function InlineMathText({ content, className }: InlineMathTextProps) {
+  const prepared = preprocessMathMarkdown(content);
+  const rendered = (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm, remarkMath]}
+      rehypePlugins={[[rehypeKatex, KATEX_PLUGIN_OPTIONS]]}
+      components={{
+        p: ({ children }) => <>{children}</>,
+        strong: ({ children }) => (
+          <strong className="font-semibold text-[#0F172A]">{children}</strong>
+        ),
+        em: ({ children }) => <em className="italic">{children}</em>,
+        code: ({ children }) => (
+          <code className="rounded border border-[#E2E8F0] bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[0.9em] text-[#0F172A]">
+            {children}
+          </code>
+        ),
+        a: ({ href, children }) => (
+          <a
+            href={href}
+            className="font-medium text-[#1B3B8C] underline underline-offset-2 hover:text-[#152E6E]"
+          >
+            {children}
+          </a>
+        ),
+      }}
+    >
+      {prepared}
+    </ReactMarkdown>
+  );
+
+  if (className) {
+    return <span className={className}>{rendered}</span>;
+  }
+  return rendered;
 }
 
 function extractNodeText(node: ReactNode): string {
@@ -21,10 +105,13 @@ function extractNodeText(node: ReactNode): string {
 }
 
 export function LessonMarkdown({ content }: LessonMarkdownProps) {
+  const prepared = preprocessMathMarkdown(content);
+
   return (
-    <div className="lesson-prose">
+    <div className="lesson-prose min-w-0">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeKatex, KATEX_PLUGIN_OPTIONS]]}
         components={{
           h1: ({ children }) => (
             <h2 className="mt-9 mb-3.5 font-serif text-2xl font-semibold tracking-tight text-[#0F172A] first:mt-0">
@@ -157,7 +244,7 @@ export function LessonMarkdown({ content }: LessonMarkdownProps) {
           ),
         }}
       >
-        {content}
+        {prepared}
       </ReactMarkdown>
     </div>
   );

@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronDown, Circle, List, Lock } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  Circle,
+  List,
+  Lock,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import type { PhaseGroup } from "@/lib/course-data";
 
 interface LessonSidebarProps {
@@ -23,6 +31,7 @@ export function LessonSidebar({
   isSignedIn = true,
 }: LessonSidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const completedSet = new Set(completedLessonIds);
   const completedCount = completedLessonIds.length;
   const pct =
@@ -145,12 +154,46 @@ export function LessonSidebar({
         )}
       </div>
 
-      {/* Desktop sticky sidebar */}
-      <aside className="hidden w-72 shrink-0 lg:block xl:w-80">
-        <div className="sticky top-[92px] max-h-[calc(100vh-112px)] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5">
-          {outlineContent}
-        </div>
-      </aside>
+      {/* Desktop sticky sidebar (fixed 264px-280px, collapsible) */}
+      {desktopCollapsed ? (
+        <aside className="hidden w-12 shrink-0 lg:block">
+          <div className="sticky top-[92px] flex flex-col items-center rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] py-3">
+            <button
+              type="button"
+              onClick={() => setDesktopCollapsed(false)}
+              title="Expand course outline"
+              aria-label="Expand course outline"
+              className="rounded-md p-2 text-[#1B3B8C] transition-colors hover:bg-[#EFF4FC]"
+            >
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <span className="mt-2 font-mono text-[10px] font-semibold text-[#64748B] tabular-nums">
+              {pct}%
+            </span>
+          </div>
+        </aside>
+      ) : (
+        <aside className="hidden w-[264px] shrink-0 lg:block xl:w-[280px]">
+          <div className="sticky top-[92px] max-h-[calc(100vh-112px)] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
+            <div className="mb-3 flex items-center justify-between border-b border-[#F1F5F9] pb-2">
+              <span className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+                Outline
+              </span>
+              <button
+                type="button"
+                onClick={() => setDesktopCollapsed(true)}
+                title="Collapse course outline"
+                aria-label="Collapse course outline"
+                className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium text-[#64748B] transition-colors hover:bg-[#FAF9F6] hover:text-[#0F172A]"
+              >
+                <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Hide</span>
+              </button>
+            </div>
+            {outlineContent}
+          </div>
+        </aside>
+      )}
     </>
   );
 }

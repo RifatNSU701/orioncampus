@@ -45,6 +45,24 @@ body {
   color: #0f172a;
 }
 
+.katex {
+  font-size: 1.03em;
+  max-width: 100%;
+}
+
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.55rem 0.25rem;
+  margin: 1rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.katex-display > .katex {
+  white-space: nowrap;
+}
+
 @page {
   size: A4 landscape;
   margin: 10mm;

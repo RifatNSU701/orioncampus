@@ -78,8 +78,8 @@ export function LessonReaderShell({
   const isFreePreview = !data.isSignedIn && currentLesson.moduleNumber === 1;
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-      <div className="lg:flex lg:items-start lg:gap-10">
+    <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="lg:flex lg:items-start lg:gap-8">
         <LessonSidebar
           phases={data.phases}
           currentSlug={currentLesson.slug}
@@ -89,7 +89,7 @@ export function LessonReaderShell({
           isSignedIn={data.isSignedIn}
         />
 
-        <article className="min-w-0 flex-1">
+        <article className="w-full min-w-0 flex-1">
           {/* Breadcrumb */}
           <nav
             aria-label="Lesson breadcrumb"
@@ -149,7 +149,7 @@ export function LessonReaderShell({
           </header>
 
           {/* Main Reading Surface */}
-          <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-9">
+          <div className="mt-6 min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-8 lg:p-10">
             <LessonMarkdown content={currentLesson.contentMarkdown} />
           </div>
 

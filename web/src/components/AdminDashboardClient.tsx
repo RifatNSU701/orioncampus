@@ -354,7 +354,7 @@ export function AdminDashboardClient({
   ];
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <section className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       {/* Executive Header Bar */}
       <header className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
         <div className="h-1.5 w-full bg-[#1B3B8C]" />
@@ -501,7 +501,7 @@ export function AdminDashboardClient({
       <nav
         role="tablist"
         aria-label="Administration sections"
-        className="mt-6 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-2"
+        className="mt-6 flex flex-wrap items-center gap-1.5 overflow-x-auto rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-2"
       >
         {navTabs.map((tab) => {
           const Icon = tab.icon;
@@ -513,7 +513,7 @@ export function AdminDashboardClient({
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
                 selected
                   ? "bg-[#1B3B8C] text-[#FFFFFF]"
                   : "text-[#475569] hover:bg-[#FAF9F6] hover:text-[#0F172A]"
@@ -596,15 +596,15 @@ export function AdminDashboardClient({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[1120px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] text-xs font-semibold tracking-wider text-[#475569] uppercase">
-                    <th className="px-5 py-3.5">Student</th>
-                    <th className="px-4 py-3.5">Phone</th>
-                    <th className="px-4 py-3.5">Occupation &amp; Institute</th>
-                    <th className="px-4 py-3.5">Progress &amp; Certificates</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Dossier</th>
+                    <th className="min-w-[260px] px-5 py-3.5 whitespace-nowrap">Student</th>
+                    <th className="min-w-[150px] px-4 py-3.5 whitespace-nowrap">Phone</th>
+                    <th className="min-w-[210px] px-4 py-3.5 whitespace-nowrap">Occupation &amp; Institute</th>
+                    <th className="min-w-[220px] px-4 py-3.5 whitespace-nowrap">Progress &amp; Certificates</th>
+                    <th className="min-w-[110px] px-4 py-3.5 whitespace-nowrap">Status</th>
+                    <th className="min-w-[170px] px-5 py-3.5 text-right whitespace-nowrap">Dossier</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
@@ -750,11 +750,11 @@ export function AdminDashboardClient({
                             </span>
                           </td>
 
-                          <td className="px-5 py-4 text-right">
+                          <td className="px-5 py-4 text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => setSelectedUserId(user.id)}
-                              className="inline-flex items-center gap-1.5 rounded-md border border-[#1B3B8C]/40 bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#1B3B8C] transition-colors hover:border-[#1B3B8C] hover:bg-[#EFF4FC]"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-[#1B3B8C]/40 bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#1B3B8C] transition-colors hover:border-[#1B3B8C] hover:bg-[#EFF4FC]"
                             >
                               <SlidersHorizontal
                                 className="h-3.5 w-3.5"

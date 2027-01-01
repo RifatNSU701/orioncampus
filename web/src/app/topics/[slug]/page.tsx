@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, Eye } from "lucide-react";
 import { fetchTopicDetailData } from "@/lib/topics-data";
-import { LessonMarkdown } from "@/components/LessonMarkdown";
+import { InlineMathText, LessonMarkdown } from "@/components/LessonMarkdown";
 import { TopicReadTracker } from "@/components/TopicReadTracker";
 
 export const metadata: Metadata = {
@@ -107,7 +107,7 @@ async function TopicDetailContent({
         </h1>
 
         <p className="mt-3 text-base leading-relaxed text-[#475569]">
-          {topic.summary}
+          <InlineMathText content={topic.summary} />
         </p>
       </header>
 
@@ -167,7 +167,7 @@ async function TopicDetailContent({
                     {item.title}
                   </h3>
                   <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[#475569]">
-                    {item.summary}
+                    <InlineMathText content={item.summary} />
                   </p>
                 </div>
                 <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-[#1B3B8C]">

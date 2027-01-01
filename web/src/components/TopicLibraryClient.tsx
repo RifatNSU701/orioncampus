@@ -12,6 +12,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { InlineMathText } from "@/components/LessonMarkdown";
 import type {
   RecentTopicItem,
   TopicSectorOption,
@@ -479,7 +480,7 @@ export function TopicLibraryClient({
                       </span>
                     </div>
                     <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-                      {topic.summary}
+                      <InlineMathText content={topic.summary} />
                     </p>
                   </div>
 
@@ -565,7 +566,7 @@ export function TopicLibraryClient({
                       </div>
 
                       <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
-                        {topic.summary}
+                        <InlineMathText content={topic.summary} />
                       </p>
 
                       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -670,7 +671,7 @@ export function TopicLibraryClient({
                         </span>
                       </div>
                       <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#475569]">
-                        {item.summary}
+                        <InlineMathText content={item.summary} />
                       </p>
                     </Link>
                   ))}

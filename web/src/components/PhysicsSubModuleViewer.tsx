@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { AnimationKey } from "@/lib/animation-map";
 import { VisualConceptAnimator } from "@/components/labs/VisualConceptAnimator";
-import { LessonMarkdown } from "@/components/LessonMarkdown";
+import { InlineMathText, LessonMarkdown } from "@/components/LessonMarkdown";
 
 export interface PhysicsSubModuleItem {
   id: string;
@@ -123,14 +123,14 @@ export function PhysicsSubModuleViewer({
   }
 
   return (
-    <div className="mt-8 space-y-6">
+    <div className="mt-8 w-full min-w-0 space-y-6">
       {/* 1. Interactive Animated Physics Visualizer */}
-      <section aria-label="Interactive physics visualizer">
+      <section aria-label="Interactive physics visualizer" className="min-w-0">
         <VisualConceptAnimator animationKey={animationKey} />
       </section>
 
       {/* 2. Sub-Module Selector Tabs (1.1 - 1.4 etc.) */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-7">
+      <section className="min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-7 lg:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-[#1B3B8C] uppercase">
@@ -191,27 +191,29 @@ export function PhysicsSubModuleViewer({
               </span>
             </div>
             <h3 className="mt-2 font-serif text-2xl font-semibold text-[#0F172A]">
-              {active.title}
+              <InlineMathText content={active.title} />
             </h3>
-            <p className="mt-1.5 text-sm text-[#475569]">{active.summary}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+              <InlineMathText content={active.summary} />
+            </p>
           </div>
 
           {/* Real-Life Scientific Context Callout */}
           {active.realLifeExample && (
-            <aside className="rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] p-4 sm:p-5">
+            <aside className="min-w-0 rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] p-4 sm:p-5">
               <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
                 <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Real-Life Scientific Context</span>
               </div>
-              <p className="mt-2 text-sm leading-relaxed text-[#0F172A]">
-                {active.realLifeExample}
-              </p>
+              <div className="mt-2 min-w-0 text-sm leading-relaxed text-[#0F172A] [&_.lesson-prose>p]:my-1.5 [&_.lesson-prose>p]:text-sm [&_.lesson-prose>p]:leading-relaxed [&_.lesson-prose>p]:text-[#0F172A]">
+                <LessonMarkdown content={active.realLifeExample} />
+              </div>
             </aside>
           )}
 
           {/* Full Lesson Markdown */}
           {active.contentMarkdown ? (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6]/60 p-5 sm:p-6">
+            <div className="min-w-0 rounded-lg border border-[#E2E8F0] bg-[#FAF9F6]/60 p-5 sm:p-6 lg:p-8">
               <LessonMarkdown content={active.contentMarkdown} />
             </div>
           ) : (
@@ -222,7 +224,7 @@ export function PhysicsSubModuleViewer({
 
           {/* Key Formulas & Constants Reference Box */}
           {active.formulasMarkdown && (
-            <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-5">
+            <div className="min-w-0 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-5 sm:p-6">
               <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wider text-[#B45309] uppercase">
                 <Sigma className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Key Formulas &amp; Constants</span>

@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pause, Play, RotateCcw } from "lucide-react";
 import {
   ANIMATION_META,
   type PhysicsAnimationKey,
   type PhysicsPhase1AnimationKey,
 } from "@/lib/animation-map";
+import {
+  BASE_SIM_RATE,
+  PhysicsPlaybackProvider,
+  PhysicsVisualizerControls,
+  usePhysicsSpeed,
+} from "@/components/PhysicsVisualizerControls";
 
 interface PhysicsVisualizersPhase1Props {
   animationKey: PhysicsPhase1AnimationKey;
@@ -19,6 +24,7 @@ const G = 9.81;
  * so React Compiler / ESLint hook rules stay completely clean.
  */
 export function useSimTime(playing: boolean, speedScale = 1) {
+  const { speed } = usePhysicsSpeed();
   const [time, setTime] = useState(0);
   const lastRef = useRef<number | null>(null);
 
@@ -31,8 +37,9 @@ export function useSimTime(playing: boolean, speedScale = 1) {
     let rafId = 0;
     const tick = (now: number) => {
       if (lastRef.current !== null) {
-        const dt = Math.min((now - lastRef.current) / 1000, 0.05);
-        setTime((prev) => prev + dt * speedScale);
+        const rawDt = (now - lastRef.current) / 1000;
+        const dt = Math.min(Math.max(rawDt, 0), 0.05);
+        setTime((prev) => prev + dt * BASE_SIM_RATE * speedScale * speed);
       }
       lastRef.current = now;
       rafId = window.requestAnimationFrame(tick);
@@ -43,7 +50,7 @@ export function useSimTime(playing: boolean, speedScale = 1) {
       window.cancelAnimationFrame(rafId);
       lastRef.current = null;
     };
-  }, [playing, speedScale]);
+  }, [playing, speedScale, speed]);
 
   const reset = () => {
     lastRef.current = null;
@@ -73,6 +80,7 @@ export function VisualizerShell({
   children: ReactNode;
 }) {
   const meta = ANIMATION_META[animationKey];
+  const { speed, setSpeed } = usePhysicsSpeed();
 
   const toneClass = (tone?: "cobalt" | "green" | "amber" | "slate") => {
     switch (tone) {
@@ -107,31 +115,13 @@ export function VisualizerShell({
             <p className="mt-0.5 text-sm text-[#475569]">{meta.subtitle}</p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#153073]"
-            >
-              {playing ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" /> Pause
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5" /> Play
-                </>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onReset}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-3 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F1F5F9]"
-              aria-label="Reset simulation"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset
-            </button>
-          </div>
+          <PhysicsVisualizerControls
+            playing={playing}
+            onTogglePlay={onTogglePlay}
+            onReset={onReset}
+            speed={speed}
+            onSpeedChange={setSpeed}
+          />
         </div>
 
         {/* Interactive Sliders / Modes */}
@@ -318,7 +308,7 @@ function VernierCaliperViz() {
         { label: "Total Reading", value: `${readingCm.toFixed(2)} cm`, tone: "cobalt" },
       ]}
     >
-      <svg viewBox="0 0 760 270" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 270" className="block h-auto w-full bg-[#FFFFFF]">
         <defs>
           <pattern id="vernierGrid" width="20" height="20" patternUnits="userSpaceOnUse">
             <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#F1F5F9" strokeWidth="1" />
@@ -597,7 +587,7 @@ function BoatRiverViz() {
         { label: "Perpendicular Vy", value: `${vby.toFixed(2)} m/s`, tone: "slate" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         <defs>
           <marker id="arrCobalt" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
             <path d="M 0 0 L 8 4 L 0 8 Z" fill="#1B3B8C" />
@@ -828,7 +818,7 @@ function ProjectileViz() {
         { label: "Live (vx, vy)", value: `(${vx0.toFixed(1)}, ${vyCurr.toFixed(1)}) m/s`, tone: "cobalt" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Grid */}
         {[0, 20, 40, 60, 80, 100, 120].map((m) => (
           <g key={`gx-${m}`}>
@@ -981,7 +971,7 @@ function BankedCurveViz() {
         { label: "Centripetal Accel", value: `${ac.toFixed(2)} m/s²`, tone: "amber" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         <defs>
           <marker id="bArrC" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
             <path d="M 0 0 L 8 4 L 0 8 Z" fill="#1B3B8C" />
@@ -1232,7 +1222,7 @@ function WorkEnergyViz() {
         { label: "Live Speed (v)", value: `${v.toFixed(2)} m/s`, tone: "slate" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Left animation panel */}
         {mode === "roller" ? (
           <g>
@@ -1384,7 +1374,7 @@ function GravitationOrbitViz() {
         { label: "Surface Escape", value: "11.2 km/s", tone: "green" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Subtle orbital grid rings */}
         <circle cx={cx} cy={cy} r={orbitR} fill="none" stroke="#E2E8F0" strokeDasharray="4 4" />
         <circle cx={cx} cy={cy} r={140} fill="none" stroke="#F1F5F9" />
@@ -1550,7 +1540,7 @@ function MatterBernoulliViz() {
       }
     >
       {mode === "venturi" ? (
-        <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Vertical pressure columns */}
           {[
             { x: 165, drop: 0, label: "P1 (High)" },
@@ -1604,7 +1594,7 @@ function MatterBernoulliViz() {
           </text>
         </svg>
       ) : (
-        <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+        <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
           {/* Reservoir */}
           <rect x="140" y="210" width="480" height="62" fill="#EFF4FC" stroke="#0F172A" strokeWidth="2" />
           <line x1="140" y1="210" x2="620" y2="210" stroke="#1B3B8C" strokeWidth="2" />
@@ -1742,7 +1732,7 @@ function PeriodicShmViz() {
         { label: "Normalized Vel", value: `${vNorm.toFixed(2)}`, tone: "green" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Panel dividers */}
         <line x1="246" y1="22" x2="246" y2="278" stroke="#E2E8F0" />
         <line x1="412" y1="22" x2="412" y2="278" stroke="#E2E8F0" />
@@ -1911,7 +1901,7 @@ function WavesStandingViz() {
             ]
       }
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         <line x1={xStart} y1={midY} x2={xEnd} y2={midY} stroke="#CBD5E1" strokeWidth="1.2" />
 
         {mode === "standing" ? (
@@ -2065,7 +2055,7 @@ function GasKineticViz() {
         { label: "RMS Speed", value: `${vRms.toFixed(0)} m/s`, tone: "cobalt" },
       ]}
     >
-      <svg viewBox="0 0 760 300" className="block w-full min-w-[600px] bg-[#FFFFFF]">
+      <svg viewBox="0 0 760 300" className="block h-auto w-full bg-[#FFFFFF]">
         {/* Chamber interior */}
         <rect
           x={cylLeft}
@@ -2159,26 +2149,43 @@ function GasKineticViz() {
 export function PhysicsVisualizersPhase1({
   animationKey,
 }: PhysicsVisualizersPhase1Props) {
+  let content: ReactNode;
   switch (animationKey) {
     case "phys-measurement-vernier":
-      return <VernierCaliperViz />;
+      content = <VernierCaliperViz />;
+      break;
     case "phys-vectors-boat-river":
-      return <BoatRiverViz />;
+      content = <BoatRiverViz />;
+      break;
     case "phys-dynamics-projectile":
-      return <ProjectileViz />;
+      content = <ProjectileViz />;
+      break;
     case "phys-newtonian-banking":
-      return <BankedCurveViz />;
+      content = <BankedCurveViz />;
+      break;
     case "phys-work-energy-roller":
-      return <WorkEnergyViz />;
+      content = <WorkEnergyViz />;
+      break;
     case "phys-gravitation-orbit":
-      return <GravitationOrbitViz />;
+      content = <GravitationOrbitViz />;
+      break;
     case "phys-matter-bernoulli":
-      return <MatterBernoulliViz />;
+      content = <MatterBernoulliViz />;
+      break;
     case "phys-periodic-shm":
-      return <PeriodicShmViz />;
+      content = <PeriodicShmViz />;
+      break;
     case "phys-waves-standing":
-      return <WavesStandingViz />;
+      content = <WavesStandingViz />;
+      break;
     case "phys-gas-kinetic":
-      return <GasKineticViz />;
+      content = <GasKineticViz />;
+      break;
   }
+
+  return (
+    <PhysicsPlaybackProvider key={animationKey}>
+      {content}
+    </PhysicsPlaybackProvider>
+  );
 }

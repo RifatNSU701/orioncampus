@@ -16,6 +16,7 @@ import {
   Search,
   Timer,
 } from "lucide-react";
+import { InlineMathText } from "@/components/LessonMarkdown";
 import {
   INTERVIEW_BANK,
   INTERVIEW_ROLE_META,
@@ -504,7 +505,7 @@ export function InterviewPrepClient() {
                     </div>
 
                     <h2 className="mt-3 font-serif text-xl leading-snug font-semibold text-[#0F172A]">
-                      {item.question}
+                      <InlineMathText content={item.question} />
                     </h2>
 
                     <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -539,7 +540,7 @@ export function InterviewPrepClient() {
                             Model Answer (Speak Out Loud)
                           </p>
                           <p className="mt-1.5 text-sm leading-relaxed text-[#0F172A]">
-                            {item.modelAnswer}
+                            <InlineMathText content={item.modelAnswer} />
                           </p>
                         </div>
 
@@ -555,7 +556,9 @@ export function InterviewPrepClient() {
                               </div>
                               <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#0F172A]">
                                 {item.keyTalkingPoints.map((point) => (
-                                  <li key={point}>{point}</li>
+                                  <li key={point}>
+                                    <InlineMathText content={point} />
+                                  </li>
                                 ))}
                               </ul>
                             </div>
@@ -566,7 +569,7 @@ export function InterviewPrepClient() {
                             Deep Dive / Example
                           </p>
                           <pre className="mt-1.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#334155]">
-                            {item.deepDive}
+                            <InlineMathText content={item.deepDive} />
                           </pre>
                         </div>
 
@@ -579,7 +582,7 @@ export function InterviewPrepClient() {
                             <span>Follow-Up Trap</span>
                           </div>
                           <p className="mt-1.5 text-xs leading-relaxed text-[#78350F]">
-                            {item.followUpTrap}
+                            <InlineMathText content={item.followUpTrap} />
                           </p>
                         </div>
                       </div>
@@ -634,7 +637,7 @@ export function InterviewPrepClient() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4"
                 >
                   <p className="max-w-xl text-sm font-medium text-[#0F172A]">
-                    {q.question}
+                    <InlineMathText content={q.question} />
                   </p>
                   <Link
                     href={`/course/${q.relatedLessonSlug}`}
@@ -700,7 +703,7 @@ export function InterviewPrepClient() {
           </p>
 
           <h2 className="mt-4 font-serif text-2xl leading-snug font-semibold text-[#0F172A]">
-            {currentMockQuestion.question}
+            <InlineMathText content={currentMockQuestion.question} />
           </h2>
 
           {!mockAnswerRevealed ? (
@@ -721,7 +724,7 @@ export function InterviewPrepClient() {
                   Model Answer
                 </p>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#0F172A]">
-                  {currentMockQuestion.modelAnswer}
+                  <InlineMathText content={currentMockQuestion.modelAnswer} />
                 </p>
               </div>
 
@@ -737,7 +740,9 @@ export function InterviewPrepClient() {
                     </div>
                     <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#0F172A]">
                       {currentMockQuestion.keyTalkingPoints.map((point) => (
-                        <li key={point}>{point}</li>
+                        <li key={point}>
+                          <InlineMathText content={point} />
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -745,7 +750,7 @@ export function InterviewPrepClient() {
 
               <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
                 <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#334155]">
-                  {currentMockQuestion.deepDive}
+                  <InlineMathText content={currentMockQuestion.deepDive} />
                 </pre>
               </div>
 
@@ -754,7 +759,7 @@ export function InterviewPrepClient() {
                   Follow-Up Trap
                 </p>
                 <p className="mt-1 text-xs leading-relaxed text-[#78350F]">
-                  {currentMockQuestion.followUpTrap}
+                  <InlineMathText content={currentMockQuestion.followUpTrap} />
                 </p>
               </div>
 
