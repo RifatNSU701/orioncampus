@@ -78,8 +78,10 @@ async function TopicDetailContent({
             <span
               className={`rounded border px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${
                 topic.sectorSlug === "cybersecurity"
-                  ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                  : "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                  ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                  : topic.sectorSlug === "systems-analysis-design"
+                    ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                    : "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
               }`}
             >
               {topic.sectorName}

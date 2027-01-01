@@ -1,6 +1,10 @@
 import { CYBER_INTERVIEW_BANK } from "./interview-bank-cyber";
+import { ISAD_INTERVIEW_BANK } from "./interview-bank-isad";
 
-export type InterviewSector = "networking" | "cybersecurity";
+export type InterviewSector =
+  | "networking"
+  | "cybersecurity"
+  | "systems-analysis-design";
 
 export type NetworkingInterviewRole =
   | "junior-network-engineer"
@@ -14,7 +18,15 @@ export type CybersecurityInterviewRole =
   | "pentester-red-team"
   | "cloud-security-architect";
 
-export type InterviewRole = NetworkingInterviewRole | CybersecurityInterviewRole;
+export type IsadInterviewRole =
+  | "systems-analyst"
+  | "uml-solutions-architect"
+  | "it-project-risk-manager";
+
+export type InterviewRole =
+  | NetworkingInterviewRole
+  | CybersecurityInterviewRole
+  | IsadInterviewRole;
 
 export type InterviewDifficulty = "Foundational" | "Intermediate" | "Scenario";
 
@@ -46,6 +58,12 @@ export const INTERVIEW_SECTOR_META: Record<
     shortLabel: "Cybersecurity",
     description:
       "40 plain-English questions for SOC & IR, AppSec & Bug Bounty, Pentest & Red Team, and Cloud Security Architect roles.",
+  },
+  "systems-analysis-design": {
+    label: "Systems Analysis & Design",
+    shortLabel: "ISAD",
+    description:
+      "30 plain-English questions for Systems/Business Analyst, UML Solutions Architect, and IT Project & Risk Manager roles.",
   },
 };
 
@@ -114,6 +132,27 @@ export const INTERVIEW_ROLE_META: Record<
     description:
       "Shared responsibility, multi-cloud guardrails, Kubernetes, SBOM supply chain, Zero Trust, PQC, TEEs, AI/MCP, and GRC.",
   },
+  "systems-analyst": {
+    sector: "systems-analysis-design",
+    label: "Systems Analyst & Business Analyst",
+    shortLabel: "Systems Analyst",
+    description:
+      "SDLC, feasibility, requirements, SRS, Use Case modeling, Activity swimlanes, and balanced DFDs.",
+  },
+  "uml-solutions-architect": {
+    sector: "systems-analysis-design",
+    label: "Software & UML Solutions Architect",
+    shortLabel: "UML Architect",
+    description:
+      "State Machines, Class design quality, Sequence consistency, Component interfaces, and Deployment topology.",
+  },
+  "it-project-risk-manager": {
+    sector: "systems-analysis-design",
+    label: "IT Project & Risk Manager",
+    shortLabel: "Project & Risk",
+    description:
+      "WBS scoping, CPM critical path, PERT variance, EVM SPI/CPI/EAC forecasting, risk handling, and analyst ethics.",
+  },
 };
 
 export const INTERVIEW_ROLES_BY_SECTOR: Record<
@@ -131,6 +170,11 @@ export const INTERVIEW_ROLES_BY_SECTOR: Record<
     "appsec-bug-bounty",
     "pentester-red-team",
     "cloud-security-architect",
+  ],
+  "systems-analysis-design": [
+    "systems-analyst",
+    "uml-solutions-architect",
+    "it-project-risk-manager",
   ],
 };
 
@@ -720,5 +764,9 @@ export const INTERVIEW_BANK: InterviewQuestion[] = [
   ...CYBER_INTERVIEW_BANK.map((q) => ({
     ...q,
     sector: "cybersecurity" as const,
+  })),
+  ...ISAD_INTERVIEW_BANK.map((q) => ({
+    ...q,
+    sector: "systems-analysis-design" as const,
   })),
 ];

@@ -60,7 +60,8 @@ function sortSectorOptions(options: TopicSectorOption[]): TopicSectorOption[] {
   const rank = (slug: string) => {
     if (slug === "networking") return 0;
     if (slug === "cybersecurity") return 1;
-    return 2;
+    if (slug === "systems-analysis-design") return 2;
+    return 3;
   };
   return options.sort((a, b) => {
     const r = rank(a.slug) - rank(b.slug);
@@ -91,7 +92,7 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
 
     const [{ data: sectorRows }, { data: topicRows, error: topicsError }] =
       await Promise.all([
-        supabase.from("sectors").select("id, slug, name"),
+        supabase.from("sectors").select("id, slug, title"),
         supabase
           .from("topics")
           .select(
@@ -115,7 +116,7 @@ export async function fetchTopicLibraryData(): Promise<TopicLibraryData> {
 
     const sectorById = new Map<string, { slug: string; name: string }>();
     for (const sec of sectorRows ?? []) {
-      sectorById.set(sec.id, { slug: sec.slug, name: sec.name });
+      sectorById.set(sec.id, { slug: sec.slug, name: sec.title });
     }
 
     const sectorCounts = new Map<string, TopicSectorOption>();
@@ -224,7 +225,7 @@ export async function fetchTopicDetailData(
 
     const [{ data: sectorRows }, { data: topicRow, error: topicError }] =
       await Promise.all([
-        supabase.from("sectors").select("id, slug, name"),
+        supabase.from("sectors").select("id, slug, title"),
         supabase
           .from("topics")
           .select(
@@ -240,7 +241,7 @@ export async function fetchTopicDetailData(
 
     const sectorById = new Map<string, { slug: string; name: string }>();
     for (const sec of sectorRows ?? []) {
-      sectorById.set(sec.id, { slug: sec.slug, name: sec.name });
+      sectorById.set(sec.id, { slug: sec.slug, name: sec.title });
     }
     const topicSector = sectorById.get(topicRow.sector_id) ?? {
       slug: "networking",

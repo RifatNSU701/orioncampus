@@ -60,6 +60,9 @@ function formatRelativeDay(iso: string): string {
 
 function sectorBadgeClasses(sectorSlug: string): string {
   if (sectorSlug === "cybersecurity") {
+    return "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]";
+  }
+  if (sectorSlug === "systems-analysis-design") {
     return "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]";
   }
   return "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]";
@@ -96,12 +99,22 @@ export function TopicLibraryClient({
   const sectorOptions = useMemo<TopicSectorOption[]>(() => {
     const hasNet = availableSectors.some((s) => s.slug === "networking");
     const hasCyber = availableSectors.some((s) => s.slug === "cybersecurity");
+    const hasIsad = availableSectors.some(
+      (s) => s.slug === "systems-analysis-design"
+    );
     const list = [...availableSectors];
     if (!hasNet) {
       list.unshift({ slug: "networking", name: "Networking", count: 0 });
     }
     if (!hasCyber) {
       list.push({ slug: "cybersecurity", name: "Cybersecurity", count: 0 });
+    }
+    if (!hasIsad) {
+      list.push({
+        slug: "systems-analysis-design",
+        name: "Systems Analysis & Design",
+        count: 0,
+      });
     }
     return list;
   }, [availableSectors]);
@@ -331,7 +344,7 @@ export function TopicLibraryClient({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search networking or cybersecurity topics: subnetting, OSPF, TLS, XSS, SIEM..."
+            placeholder="Search any topic: subnetting, OSPF, TLS, XSS, CPM, PERT, UML, DFD, EVM..."
             aria-label="Search reference topics"
             className="block w-full rounded-lg border border-[#CBD5E1] bg-[#FAF9F6] py-3 pr-11 pl-12 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1B3B8C] focus:bg-[#FFFFFF] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none sm:text-base"
           />

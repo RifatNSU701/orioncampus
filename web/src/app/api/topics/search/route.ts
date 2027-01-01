@@ -19,12 +19,12 @@ export async function GET(request: NextRequest) {
 
     const { data: sectorRows } = await supabase
       .from("sectors")
-      .select("id, slug, name");
+      .select("id, slug, title");
 
     const sectorById = new Map<string, { slug: string; name: string }>();
     let filterSectorId: string | null = null;
     for (const sec of sectorRows ?? []) {
-      sectorById.set(sec.id, { slug: sec.slug, name: sec.name });
+      sectorById.set(sec.id, { slug: sec.slug, name: sec.title });
       if (rawSector && rawSector !== "all" && sec.slug.toLowerCase() === rawSector) {
         filterSectorId = sec.id;
       }

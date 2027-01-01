@@ -260,7 +260,9 @@ export function InterviewPrepClient() {
   const searchPlaceholder =
     sector === "cybersecurity"
       ? "Search keywords: Sysmon, XSS, SSRF, Kerberos, SBOM, MCP..."
-      : "Search keywords: OSPF, ARP, PPPoE, ACL, DNS...";
+      : sector === "systems-analysis-design"
+        ? "Search keywords: CPM, PERT, EVM, DFD, Use Case, Composition, Risk..."
+        : "Search keywords: OSPF, ARP, PPPoE, ACL, DNS...";
 
   return (
     <div className="space-y-6">
@@ -275,7 +277,13 @@ export function InterviewPrepClient() {
           <span className="mr-1 text-xs font-semibold tracking-wider text-[#64748B] uppercase">
             Sector:
           </span>
-          {(["networking", "cybersecurity"] as InterviewSector[]).map(
+          {(
+            [
+              "networking",
+              "cybersecurity",
+              "systems-analysis-design",
+            ] as InterviewSector[]
+          ).map(
             (secKey) => {
               const selected = sector === secKey;
               const secCount = INTERVIEW_BANK.filter(
@@ -787,7 +795,11 @@ export function InterviewPrepClient() {
             rate your confidence.
           </p>
 
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            className={`mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+              sectorRoles.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"
+            }`}
+          >
             {sectorRoles.map((roleKey) => {
               const meta = INTERVIEW_ROLE_META[roleKey];
               const selected = mockRole === roleKey;

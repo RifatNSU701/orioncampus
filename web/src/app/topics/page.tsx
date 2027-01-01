@@ -8,7 +8,7 @@ import { TopicLibraryClient } from "@/components/TopicLibraryClient";
 export const metadata: Metadata = {
   title: "Topic Library",
   description:
-    "Searchable plain-English Networking and Cybersecurity reference guides covering IP addressing, routing, TLS, OWASP, SIEM, Active Directory, cloud, and AI security.",
+    "Searchable plain-English Networking, Cybersecurity, and Systems Analysis & Design reference guides covering routing, TLS, OWASP, SIEM, SDLC, CPM/PERT, UML, DFD, and EVM.",
 };
 
 function TopicsLoadingState() {
@@ -72,9 +72,9 @@ async function TopicsLibraryContent() {
           Searchable Topic Library
         </h1>
         <p className="mt-3 text-base leading-relaxed text-[#475569]">
-          Quick, plain-English guides for everyday Networking and Cybersecurity
-          questions, lab checks, and interview prep—each linked back to its full
-          course lesson.
+          Quick, plain-English guides for everyday Networking, Cybersecurity,
+          and Systems Analysis &amp; Design questions, lab checks, and interview
+          prep—each linked back to its full course lesson.
         </p>
       </header>
 
