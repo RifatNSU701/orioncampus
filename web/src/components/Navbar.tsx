@@ -112,7 +112,7 @@ export function Navbar() {
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-7 md:flex lg:gap-8"
+          className="hidden items-center gap-5 md:flex lg:gap-7"
         >
           <Suspense fallback={<DesktopNavFallback />}>
             <DesktopNavLinks />

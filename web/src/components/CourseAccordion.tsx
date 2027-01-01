@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Clock,
   FlaskConical,
+  Lock,
 } from "lucide-react";
 import type { PhaseGroup } from "@/lib/course-data";
 
@@ -16,6 +17,7 @@ interface CourseAccordionProps {
   completedLessonIds: string[];
   passedLabIds: string[];
   initialOpenPhaseTitle?: string;
+  isSignedIn?: boolean;
 }
 
 export function CourseAccordion({
@@ -23,6 +25,7 @@ export function CourseAccordion({
   completedLessonIds,
   passedLabIds,
   initialOpenPhaseTitle,
+  isSignedIn = true,
 }: CourseAccordionProps) {
   const completedSet = new Set(completedLessonIds);
   const passedLabSet = new Set(passedLabIds);
@@ -137,6 +140,9 @@ export function CourseAccordion({
                       const isDone = mod.lesson
                         ? completedSet.has(mod.lesson.id)
                         : false;
+                      const isGuestLocked = !isSignedIn && mod.moduleNumber > 1;
+                      const isFreePreview =
+                        !isSignedIn && mod.moduleNumber === 1;
                       const href = mod.lesson
                         ? `/course/${mod.lesson.slug}`
                         : "/course";
@@ -145,14 +151,20 @@ export function CourseAccordion({
                         <Link
                           key={mod.id}
                           href={href}
-                          className="group flex flex-col justify-between gap-4 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-4 transition-colors hover:border-[#1B3B8C]/40 sm:flex-row sm:items-center sm:p-5"
+                          className={`group flex flex-col justify-between gap-4 rounded-lg border p-4 transition-colors sm:flex-row sm:items-center sm:p-5 ${
+                            isGuestLocked
+                              ? "border-[#E2E8F0] bg-[#FAF9F6] hover:border-[#CBD5E1]"
+                              : "border-[#E2E8F0] bg-[#FFFFFF] hover:border-[#1B3B8C]/40"
+                          }`}
                         >
                           <div className="flex min-w-0 items-start gap-3.5">
                             <span
                               className={`mt-0.5 inline-flex h-8 w-11 shrink-0 items-center justify-center rounded border font-mono text-xs font-medium tabular-nums ${
                                 isDone
                                   ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                                  : "border-[#E2E8F0] bg-[#FAF9F6] text-[#1B3B8C]"
+                                  : isGuestLocked
+                                    ? "border-[#CBD5E1] bg-[#F1F5F9] text-[#64748B]"
+                                    : "border-[#E2E8F0] bg-[#FAF9F6] text-[#1B3B8C]"
                               }`}
                             >
                               M{String(mod.moduleNumber).padStart(2, "0")}
@@ -160,31 +172,53 @@ export function CourseAccordion({
 
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <h4 className="text-sm font-semibold text-[#0F172A] transition-colors group-hover:text-[#1B3B8C] sm:text-base">
+                                <h4
+                                  className={`text-sm font-semibold transition-colors sm:text-base ${
+                                    isGuestLocked
+                                      ? "text-[#334155] group-hover:text-[#0F172A]"
+                                      : "text-[#0F172A] group-hover:text-[#1B3B8C]"
+                                  }`}
+                                >
                                   {mod.title}
                                 </h4>
-                                {mod.labs.length > 0 && (() => {
-                                  const allLabsPassed = mod.labs.every((lab) =>
-                                    passedLabSet.has(lab.id)
-                                  );
-                                  return allLabsPassed ? (
-                                    <span className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-[11px] font-medium text-[#15803D]">
-                                      <CheckCircle2
-                                        className="h-3 w-3"
-                                        aria-hidden="true"
-                                      />
-                                      Lab Passed
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2 py-0.5 text-[11px] font-medium text-[#1B3B8C]">
-                                      <FlaskConical
-                                        className="h-3 w-3"
-                                        aria-hidden="true"
-                                      />
-                                      Lab Ready
-                                    </span>
-                                  );
-                                })()}
+                                {isFreePreview && (
+                                  <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-[11px] font-medium text-[#15803D]">
+                                    Free Preview
+                                  </span>
+                                )}
+                                {isGuestLocked && (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-0.5 text-[11px] font-medium text-[#475569]">
+                                    <Lock
+                                      className="h-3 w-3 text-[#64748B]"
+                                      aria-hidden="true"
+                                    />
+                                    Sign in to unlock
+                                  </span>
+                                )}
+                                {!isGuestLocked &&
+                                  mod.labs.length > 0 &&
+                                  (() => {
+                                    const allLabsPassed = mod.labs.every(
+                                      (lab) => passedLabSet.has(lab.id)
+                                    );
+                                    return allLabsPassed ? (
+                                      <span className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 text-[11px] font-medium text-[#15803D]">
+                                        <CheckCircle2
+                                          className="h-3 w-3"
+                                          aria-hidden="true"
+                                        />
+                                        Lab Passed
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2 py-0.5 text-[11px] font-medium text-[#1B3B8C]">
+                                        <FlaskConical
+                                          className="h-3 w-3"
+                                          aria-hidden="true"
+                                        />
+                                        Lab Ready
+                                      </span>
+                                    );
+                                  })()}
                               </div>
                               <p className="mt-1 text-xs leading-relaxed text-[#475569] sm:text-sm">
                                 {mod.summary}
@@ -205,6 +239,12 @@ export function CourseAccordion({
                                     />
                                     Completed
                                   </span>
+                                ) : isFreePreview ? (
+                                  <span className="font-medium text-[#15803D]">
+                                    Open without an account
+                                  </span>
+                                ) : isGuestLocked ? (
+                                  <span>Free account required</span>
                                 ) : (
                                   <span>Ready to read</span>
                                 )}
@@ -212,12 +252,36 @@ export function CourseAccordion({
                             </div>
                           </div>
 
-                          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#1B3B8C] sm:text-sm">
-                            <span>{isDone ? "Review" : "Open lesson"}</span>
-                            <ArrowRight
-                              className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                              aria-hidden="true"
-                            />
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium sm:text-sm ${
+                              isGuestLocked
+                                ? "text-[#475569]"
+                                : "text-[#1B3B8C]"
+                            }`}
+                          >
+                            {isGuestLocked ? (
+                              <>
+                                <Lock
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Sign in to read</span>
+                              </>
+                            ) : (
+                              <>
+                                <span>
+                                  {isDone
+                                    ? "Review"
+                                    : isFreePreview
+                                      ? "Preview lesson"
+                                      : "Open lesson"}
+                                </span>
+                                <ArrowRight
+                                  className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                                  aria-hidden="true"
+                                />
+                              </>
+                            )}
                           </span>
                         </Link>
                       );

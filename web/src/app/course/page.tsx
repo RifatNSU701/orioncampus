@@ -31,7 +31,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = {
   title: "Courses",
   description:
-    "Explore OrionCampus flagship Zero-to-Advanced courses in Networking, Cybersecurity, and Systems Analysis & Design.",
+    "Explore OrionCampus flagship Zero-to-Advanced courses in Computer Networking, Cybersecurity, and Information System Analysis and Design.",
 };
 
 function CourseLoadingState() {
@@ -323,14 +323,14 @@ async function CourseHubContent({
 
             {!data.isSignedIn && (
               <p className="mt-3 text-center text-xs leading-relaxed text-[#64748B]">
-                Reading is open to everyone.{" "}
+                Module 1 is open as a free preview.{" "}
                 <Link
                   href={`/auth/login?next=${encodeURIComponent(signInNext)}`}
                   className="font-medium text-[#1B3B8C] hover:text-[#152E6E]"
                 >
                   Sign in
                 </Link>{" "}
-                to save your progress.
+                to unlock all modules and save your progress.
               </p>
             )}
           </div>
@@ -365,10 +365,11 @@ async function CourseHubContent({
             classMeta={isIsad ? ISAD_CLASS_META : CYBERSECURITY_CLASS_META}
             allClassesLabel={isIsad ? "All 2 Classes" : "All 4 Classes"}
             overviewCols={isIsad ? 2 : 4}
+            isSignedIn={data.isSignedIn}
             certificateLockHint={
               isIsad
-                ? "Unlocks only after you pass the Systems Analysis & Design Course Final Exam."
-                : "Unlocks only after you pass the Cybersecurity Mastery Course Final Exam."
+                ? "Unlocks only after you pass the Information System Analysis and Design Course Final Exam."
+                : "Unlocks only after you pass the Cybersecurity Course Final Exam."
             }
           />
         ) : (
@@ -377,6 +378,7 @@ async function CourseHubContent({
             completedLessonIds={data.completedLessonIds}
             passedLabIds={data.passedLabIds}
             initialOpenPhaseTitle={initialOpenPhaseTitle}
+            isSignedIn={data.isSignedIn}
           />
         )}
       </section>

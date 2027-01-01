@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Clock, FlaskConical } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FlaskConical,
+  Lock,
+} from "lucide-react";
 import {
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
@@ -44,12 +50,12 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
       ? `/course?track=${ISAD_SECTOR_SLUG}`
       : "/course";
   const courseLabel = isCyber
-    ? "Cybersecurity Course"
+    ? "Cybersecurity"
     : isIsad
-      ? "Systems Analysis & Design"
-      : "Networking Course";
-  const courseTitle =
-    data.course?.title ?? "Complete Networking Mastery: Zero to Advanced";
+      ? "Information System Analysis and Design"
+      : "Computer Networking";
+  const courseTitle = data.course?.title ?? "Computer Networking";
+  const isFreePreview = !data.isSignedIn && currentLesson.moduleNumber === 1;
 
   return (
     <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
@@ -60,6 +66,7 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
           completedLessonIds={completedIds}
           totalLessons={data.totalLessons}
           courseHref={courseHref}
+          isSignedIn={data.isSignedIn}
         />
 
         <article className="min-w-0 flex-1">
@@ -103,6 +110,11 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                 About {currentLesson.estimatedMinutes} min
               </span>
+              {isFreePreview && (
+                <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-medium text-[#15803D]">
+                  Free Preview
+                </span>
+              )}
               {isCurrentCompleted && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-medium text-[#15803D]">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -182,6 +194,48 @@ export function LessonReaderShell({ data }: LessonReaderShellProps) {
                   <span>Launch Lab</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
+              </div>
+            </div>
+          )}
+
+          {/* Guest Preview Notice on Module 1 */}
+          {isFreePreview && (
+            <div className="mt-6 rounded-xl border border-[#CBD5E1] bg-[#FAF9F6] p-5 sm:p-6">
+              <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
+                    <Lock className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-[#0F172A]">
+                      Enjoying Module 1? Sign in to unlock the full course
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                      Modules 2 and beyond, saved progress, hands-on lab
+                      tracking, and official certificates require a free
+                      OrionCampus account.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Link
+                    href={`/auth/signup?next=${encodeURIComponent(
+                      data.nextLesson
+                        ? `/course/${data.nextLesson.slug}`
+                        : `/course/${currentLesson.slug}`
+                    )}`}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
+                  >
+                    <span>Create Free Account</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href={`/auth/login?next=${encodeURIComponent(`/course/${currentLesson.slug}`)}`}
+                    className="inline-flex items-center rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-xs font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
+                  >
+                    Sign In
+                  </Link>
+                </div>
               </div>
             </div>
           )}

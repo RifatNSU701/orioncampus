@@ -3,6 +3,19 @@ export const CYBERSECURITY_COURSE_SLUG = "complete-cybersecurity-mastery";
 export const ISAD_COURSE_SLUG = "complete-isad-mastery";
 export const ISAD_SECTOR_SLUG = "systems-analysis-design";
 
+export const STANDARD_COURSE_TITLES: Record<string, string> = {
+  [NETWORKING_COURSE_SLUG]: "Computer Networking",
+  [CYBERSECURITY_COURSE_SLUG]: "Cybersecurity",
+  [ISAD_COURSE_SLUG]: "Information System Analysis and Design",
+};
+
+export function getStandardCourseTitle(
+  slug: string,
+  fallback?: string | null
+): string {
+  return STANDARD_COURSE_TITLES[slug] ?? fallback?.trim() ?? slug;
+}
+
 export interface ClassMilestoneMeta {
   classNumber: number;
   label: string;

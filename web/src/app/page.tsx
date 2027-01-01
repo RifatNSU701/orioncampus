@@ -2,42 +2,111 @@ import Link from "next/link";
 import {
   ArrowRight,
   Atom,
+  Award,
   BookOpen,
+  Briefcase,
   CheckCircle2,
   Cog,
   Dna,
   FlaskConical,
-  Layers,
-  Network,
+  PlayCircle,
   Search,
-  Shield,
   Terminal,
 } from "lucide-react";
+import {
+  CYBERSECURITY_COURSE_SLUG,
+  getStandardCourseTitle,
+  ISAD_COURSE_SLUG,
+  ISAD_SECTOR_SLUG,
+  NETWORKING_COURSE_SLUG,
+} from "@/lib/course-constants";
+import { CourseCard, type CourseCardProps } from "@/components/CourseCard";
+import { HeroPrimaryCta } from "@/components/HeroPrimaryCta";
 
-const curriculumPreview = [
+const platformMetrics = [
+  { value: "3", label: "Flagship Disciplines" },
+  { value: "112", label: "Modules" },
+  { value: "112", label: "Interactive Labs" },
+  { value: "24", label: "Animated Diagrams" },
+  { value: "Verifiable", label: "Certificates" },
+];
+
+const flagshipCourses: CourseCardProps[] = [
+  {
+    slug: NETWORKING_COURSE_SLUG,
+    sectorSlug: "networking",
+    title: getStandardCourseTitle(NETWORKING_COURSE_SLUG),
+    description:
+      "Learn how devices connect, address each other, route traffic across enterprise and ISP networks, and design cloud VPC/VNet topologies.",
+    href: "/course",
+    tags: ["IPv4 & Subnetting", "OSPF & VLANs", "MikroTik ISP", "Cloud VPC"],
+    classesLabel: "8 Phases",
+    modulesCount: 23,
+    labsCount: 23,
+    examsLabel: "1 Final Exam · Verifiable Certificate",
+    hasCertificate: true,
+    ctaLabel: "Explore Course",
+  },
+  {
+    slug: CYBERSECURITY_COURSE_SLUG,
+    sectorSlug: "cybersecurity",
+    title: getStandardCourseTitle(CYBERSECURITY_COURSE_SLUG),
+    description:
+      "Progress across 4 Classes from Jr. Security Analyst through Bug Bounty, SOC/DFIR, Pentesting, Cloud Security, Binary Analysis, and AI Defense.",
+    href: "/course?track=cybersecurity",
+    tags: ["SOC & DFIR", "Web Security", "Active Directory", "AI Security"],
+    classesLabel: "4 Classes · 16 Phases",
+    modulesCount: 64,
+    labsCount: 64,
+    examsLabel: "4 Class Exams + 1 Final Exam · Verifiable Certificate",
+    hasCertificate: true,
+    ctaLabel: "Explore Course",
+  },
+  {
+    slug: ISAD_COURSE_SLUG,
+    sectorSlug: ISAD_SECTOR_SLUG,
+    title: getStandardCourseTitle(ISAD_COURSE_SLUG),
+    description:
+      "Master SDLC, feasibility analysis, CPM/PERT scheduling, requirements engineering, UML modeling, balanced DFDs, EVM forecasting, and risk.",
+    href: `/course?track=${ISAD_SECTOR_SLUG}`,
+    tags: ["CPM / PERT", "SRS & Use Cases", "UML & DFD", "EVM & Risk"],
+    classesLabel: "2 Classes · 8 Phases",
+    modulesCount: 25,
+    labsCount: 25,
+    examsLabel: "2 Class Exams + 1 Final Exam · Verifiable Certificate",
+    hasCertificate: true,
+    ctaLabel: "Explore Course",
+  },
+];
+
+const howItWorksPillars = [
   {
     step: "01",
-    title: "Foundations & Connections",
-    detail: "How cables, switches, and home routers link everyday devices.",
-    tag: "LAN · Switch · Wi-Fi",
+    title: "Plain-English Lessons",
+    description:
+      "Every module breaks complex engineering ideas down with everyday analogies, structured tables, real command examples, and interview tips.",
+    icon: BookOpen,
   },
   {
     step: "02",
-    title: "Addresses & Subnetting",
-    detail: "How devices receive addresses and divide networks cleanly.",
-    tag: "192.168.1.0/24",
+    title: "Animated Visuals",
+    description:
+      "Step through 24 interactive diagrams showing packet headers, TLS 1.3 handshakes, Kerberos tickets, CPM critical paths, and UML flows.",
+    icon: PlayCircle,
   },
   {
     step: "03",
-    title: "Routing & Core Services",
-    detail: "How web requests find the right server and come back intact.",
-    tag: "DNS · HTTP · TCP",
+    title: "Hands-On Labs & CTFs",
+    description:
+      "Practice inside safe browser simulators, subnetting drills, CLI terminals, scenario checks, and server-verified CTF challenges.",
+    icon: Terminal,
   },
   {
     step: "04",
-    title: "Troubleshooting & Practice",
-    detail: "Simple step-by-step checks to find and fix broken connections.",
-    tag: "ping · traceroute",
+    title: "Gated Exams & Verifiable Certificates",
+    description:
+      "Reach 80% module mastery to unlock sequential Class and Course Final Exams, then earn a printable credential anyone can verify online.",
+    icon: Award,
   },
 ];
 
@@ -64,193 +133,184 @@ const futureSciences = [
   },
 ];
 
-const learningPillars = [
-  {
-    title: "One Complete Course",
-    description:
-      "Follow a single carefully ordered path from your very first lesson to job-ready skills. No scattered videos or guesswork about what to study next.",
-    icon: Layers,
-    detail: "Structured modules with clear checkpoints",
-  },
-  {
-    title: "Interactive Simulators & Labs",
-    description:
-      "Learn by doing inside guided practice tools. Split networks, trace how data moves between devices, and practice real command-line steps safely.",
-    icon: Terminal,
-    detail: "Subnetting, packet flows, and terminal practice",
-  },
-  {
-    title: "Instant Topic Library",
-    description:
-      "Forget a term while studying or preparing for an interview? Search any concept anytime to read a short, plain-English guide linked to its full lesson.",
-    icon: Search,
-    detail: "Quick answers whenever you need them",
-  },
-];
-
 export default function HomePage() {
   return (
     <div>
       {/* Editorial Hero */}
       <section className="border-b border-[#E2E8F0] bg-[#FAF9F6]">
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12 lg:gap-12 lg:px-8">
-          <div className="lg:col-span-7">
-            <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-              OrionCampus Academic Platform
+        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+          <div className="max-w-3xl">
+            <p className="inline-flex items-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] px-3 py-1 text-xs font-semibold tracking-[0.12em] text-[#1B3B8C] uppercase">
+              OrionCampus Learning Institution
             </p>
-            <h1 className="mt-4 font-serif text-4xl leading-[1.12] font-semibold tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.35rem]">
-              Master Networking from Zero to Advanced&mdash;One Clear Path.
+            <h1 className="mt-5 font-serif text-4xl leading-[1.1] font-semibold tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.4rem]">
+              Structured technical mastery, taught in plain English.
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-[#475569] sm:text-lg">
-              Built for students and job seekers who want real understanding
-              without confusing jargon or scattered playlists. Study one
-              complete course, practice with hands-on labs, and look up any idea
-              in seconds.
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#475569] sm:text-lg">
+              One complete, zero-to-advanced curriculum per discipline. Read
+              clear textbook lessons, step through animated system diagrams,
+              solve hands-on labs, and earn verifiable certificates backed by
+              gated exams.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link
-                href="/course"
-                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1B3B8C] px-6 py-3 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
-              >
-                <span>Start Networking</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/course?track=cybersecurity"
-                className="inline-flex items-center justify-center gap-2 rounded-md border border-[#1B3B8C]/35 bg-[#FFFFFF] px-6 py-3 text-sm font-medium text-[#1B3B8C] transition-colors hover:border-[#1B3B8C] hover:bg-[#EFF4FC]"
-              >
-                <Shield className="h-4 w-4" aria-hidden="true" />
-                <span>Explore Cybersecurity</span>
-              </Link>
+              <HeroPrimaryCta />
               <Link
                 href="/topics"
-                className="inline-flex items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-5 py-3 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
+                className="inline-flex items-center justify-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-6 py-3 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#1B3B8C]/40 hover:bg-[#F8FAFC]"
               >
-                <BookOpen className="h-4 w-4 text-[#475569]" aria-hidden="true" />
-                <span>Topic Library</span>
+                <Search className="h-4 w-4 text-[#1B3B8C]" aria-hidden="true" />
+                <span>Browse Topic Library</span>
               </Link>
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#475569]">
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#475569]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2
                   className="h-3.5 w-3.5 text-[#15803D]"
                   aria-hidden="true"
                 />
-                Zero prior experience needed
+                Free Module 1 preview on every course
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2
                   className="h-3.5 w-3.5 text-[#15803D]"
                   aria-hidden="true"
                 />
-                Plain-English explanations
+                Synced across Web &amp; Android
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2
                   className="h-3.5 w-3.5 text-[#15803D]"
                   aria-hidden="true"
                 />
-                Built-in lab practice
+                Built for students and job seekers
               </span>
             </div>
           </div>
 
-          {/* Structured Curriculum Overview Card */}
-          <div className="lg:col-span-5">
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4">
-                <div>
-                  <p className="text-xs font-semibold tracking-wider text-[#475569] uppercase">
-                    Flagship Course Roadmap
-                  </p>
-                  <h2 className="mt-1 font-serif text-xl font-semibold text-[#0F172A]">
-                    Networking: Zero to Advanced
-                  </h2>
-                </div>
-                <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-medium text-[#15803D]">
-                  Active
-                </span>
+          {/* Institutional Metrics Strip */}
+          <div className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#E2E8F0] sm:grid-cols-3 lg:grid-cols-5">
+            {platformMetrics.map((metric) => (
+              <div
+                key={metric.label}
+                className="flex flex-col justify-center bg-[#FFFFFF] px-5 py-4 sm:py-5"
+              >
+                <p className="font-serif text-2xl font-semibold tracking-tight text-[#0F172A] tabular-nums sm:text-[1.75rem]">
+                  {metric.value}
+                </p>
+                <p className="mt-0.5 text-xs font-medium text-[#475569]">
+                  {metric.label}
+                </p>
               </div>
-
-              <ol className="mt-5 space-y-4">
-                {curriculumPreview.map((item) => (
-                  <li
-                    key={item.step}
-                    className="flex items-start gap-3.5 border-b border-[#F1F5F9] pb-4 last:border-b-0 last:pb-0"
-                  >
-                    <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[#E2E8F0] bg-[#FAF9F6] font-mono text-[11px] font-medium text-[#1B3B8C]">
-                      {item.step}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-[#0F172A]">
-                        {item.title}
-                      </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-[#475569]">
-                        {item.detail}
-                      </p>
-                      <p className="mt-1.5 inline-block rounded bg-[#F8FAFC] px-2 py-0.5 font-mono text-[11px] text-[#334155]">
-                        {item.tag}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Academic Sectors Grid */}
+      {/* Flagship Courses Showcase (Coursera-Style Grid) */}
       <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-            Academic Sectors
-          </p>
-          <h2 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-            One flagship course per discipline
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-[#475569]">
-            We focus on depth and clarity instead of dozens of overlapping
-            classes. Networking, Cybersecurity, and Systems Analysis &amp;
-            Design are active now, with core sciences planned on the same
-            simple structure.
-          </p>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
+              Flagship Courses
+            </p>
+            <h2 className="mt-2.5 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+              Three complete disciplines, zero clutter
+            </h2>
+            <p className="mt-2.5 text-base leading-relaxed text-[#475569]">
+              Instead of scattered playlists, each sector delivers one ordered
+              curriculum from fundamentals to senior-level architecture.
+            </p>
+          </div>
+          <Link
+            href="/courses"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
+          >
+            <span>View full catalog</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {/* Networking - Active */}
-          <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7">
+        <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {flagshipCourses.map((course) => (
+            <CourseCard key={course.slug} {...course} />
+          ))}
+        </div>
+      </section>
+
+      {/* How OrionCampus Works (4-Pillar Learning System) */}
+      <section className="border-y border-[#E2E8F0] bg-[#FFFFFF]">
+        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
+              How OrionCampus Works
+            </p>
+            <h2 className="mt-2.5 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+              A four-pillar learning system designed for retention
+            </h2>
+            <p className="mt-2.5 text-base leading-relaxed text-[#475569]">
+              Move smoothly from reading the theory to seeing it move, testing
+              it hands-on, and proving your command under exam rules.
+            </p>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {howItWorksPillars.map((pillar) => {
+              const Icon = pillar.icon;
+              return (
+                <article
+                  key={pillar.step}
+                  className="flex flex-col rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] p-6"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-[#64748B]">
+                      {pillar.step}
+                    </span>
+                  </div>
+                  <h3 className="mt-5 font-serif text-lg font-semibold text-[#0F172A]">
+                    {pillar.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                    {pillar.description}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Topic Library & Interview Prep Preview Band */}
+      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-8">
             <div>
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center justify-between gap-3">
                 <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
-                  <Network className="h-5 w-5" aria-hidden="true" />
+                  <Search className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-0.5 text-xs font-medium text-[#15803D]">
-                  Active
+                <span className="font-mono text-[11px] font-medium text-[#1B3B8C] uppercase">
+                  60+ Reference Guides
                 </span>
               </div>
-
-              <h3 className="mt-5 font-serif text-2xl font-semibold text-[#0F172A]">
-                Networking
-              </h3>
-              <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
-                1 Flagship Course &middot; 23 Modules
+              <h2 className="mt-5 font-serif text-2xl font-semibold text-[#0F172A]">
+                Searchable Topic Library
+              </h2>
+              <p className="mt-2.5 text-sm leading-relaxed text-[#475569]">
+                Look up any concept across Computer Networking, Cybersecurity,
+                and Information System Analysis and Design in seconds—with
+                concise summaries, clean examples, and links to full lessons.
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-[#475569]">
-                Understand how devices connect, get addresses, share data across
-                the internet, and recover when something goes wrong. Includes
-                plain-English lessons, interactive practice labs, and a quick
-                reference library.
-              </p>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                {["IPv4", "Subnetting", "Routing", "DNS", "Troubleshooting"].map(
+              <div className="mt-4 flex flex-wrap gap-2">
+                {["Subnetting", "TLS 1.3", "OWASP Top 10", "CPM / PERT", "EVM"].map(
                   (tag) => (
                     <span
                       key={tag}
-                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] text-[#334155]"
+                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[11px] text-[#334155]"
                     >
                       {tag}
                     </span>
@@ -258,48 +318,41 @@ export default function HomePage() {
                 )}
               </div>
             </div>
-
-            <div className="mt-7 border-t border-[#E2E8F0] pt-5">
+            <div className="mt-6 border-t border-[#E2E8F0] pt-5">
               <Link
-                href="/course"
+                href="/topics"
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
               >
-                <span>Open Networking Course</span>
+                <span>Open Topic Library</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </article>
 
-          {/* Cybersecurity - Active */}
-          <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7">
+          <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7 sm:p-8">
             <div>
-              <div className="flex items-start justify-between gap-4">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
-                  <Shield className="h-5 w-5" aria-hidden="true" />
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]">
+                  <Briefcase className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-0.5 text-xs font-medium text-[#15803D]">
-                  Active
+                <span className="font-mono text-[11px] font-medium text-[#B45309] uppercase">
+                  110 Role-Based Q&amp;As
                 </span>
               </div>
-
-              <h3 className="mt-5 font-serif text-2xl font-semibold text-[#0F172A]">
-                Cybersecurity
-              </h3>
-              <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
-                4 Classes &middot; 64 Modules
+              <h2 className="mt-5 font-serif text-2xl font-semibold text-[#0F172A]">
+                Career &amp; Interview Prep Hub
+              </h2>
+              <p className="mt-2.5 text-sm leading-relaxed text-[#475569]">
+                Practice real technical questions across 11 industry role tracks
+                with plain-English model answers, talking points, Study Bank
+                review, and Timed Mock Interview mode.
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-[#475569]">
-                Progress from Jr. Security Analyst fundamentals through Bug
-                Bounty, SOC/DFIR, Penetration Testing, Active Directory, Cloud
-                Security, Binary Analysis, and AI Security Architecture.
-              </p>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                {["SOC & DFIR", "Web Security", "Active Directory", "Cloud", "AI Security"].map(
+              <div className="mt-4 flex flex-wrap gap-2">
+                {["NOC Engineer", "SOC Analyst", "Pentester", "Systems Analyst"].map(
                   (tag) => (
                     <span
                       key={tag}
-                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] text-[#334155]"
+                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[11px] text-[#334155]"
                     >
                       {tag}
                     </span>
@@ -307,73 +360,23 @@ export default function HomePage() {
                 )}
               </div>
             </div>
-
-            <div className="mt-7 border-t border-[#E2E8F0] pt-5">
+            <div className="mt-6 border-t border-[#E2E8F0] pt-5">
               <Link
-                href="/course?track=cybersecurity"
+                href="/interview-prep"
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
               >
-                <span>Open Cybersecurity Course</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </article>
-
-          {/* Systems Analysis & Design - Active */}
-          <article className="flex flex-col justify-between rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-7">
-            <div>
-              <div className="flex items-start justify-between gap-4">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]">
-                  <Layers className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-0.5 text-xs font-medium text-[#15803D]">
-                  Active
-                </span>
-              </div>
-
-              <h3 className="mt-5 font-serif text-2xl font-semibold text-[#0F172A]">
-                Systems Analysis &amp; Design
-              </h3>
-              <p className="mt-1 text-xs font-medium tracking-wide text-[#1B3B8C] uppercase">
-                2 Classes &middot; 25 Modules
-              </p>
-              <p className="mt-3 text-sm leading-relaxed text-[#475569]">
-                Turn real business needs into clear, buildable software plans
-                covering SDLC, feasibility, CPM/PERT scheduling, requirements,
-                UML modeling, balanced DFDs, EVM tracking, and risk governance.
-              </p>
-
-              <div className="mt-5 flex flex-wrap gap-2">
-                {["SDLC & SRS", "CPM / PERT", "UML Suite", "DFD", "EVM & Risk"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[11px] text-[#334155]"
-                    >
-                      {tag}
-                    </span>
-                  )
-                )}
-              </div>
-            </div>
-
-            <div className="mt-7 border-t border-[#E2E8F0] pt-5">
-              <Link
-                href="/course?track=systems-analysis-design"
-                className="inline-flex items-center gap-2 text-sm font-medium text-[#1B3B8C] transition-colors hover:text-[#152E6E]"
-              >
-                <span>Open ISAD Course</span>
+                <span>Start Interview Prep</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </article>
         </div>
 
-        {/* Future Disciplines Strip */}
-        <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-7">
+        {/* Future Sciences Strip */}
+        <div className="mt-10 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 sm:p-7">
           <div className="flex flex-col justify-between gap-2 border-b border-[#E2E8F0] pb-4 sm:flex-row sm:items-center">
             <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
-              Future Sciences Roadmap
+              Future Academic Sectors
             </h3>
             <span className="text-xs text-[#64748B]">
               Planned expansion on the shared OrionCampus platform
@@ -383,7 +386,6 @@ export default function HomePage() {
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {futureSciences.map((discipline) => {
               const Icon = discipline.icon;
-
               return (
                 <div
                   key={discipline.title}
@@ -411,63 +413,18 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* How You Learn */}
-      <section className="border-t border-[#E2E8F0] bg-[#FFFFFF]">
-        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-              How You Learn
-            </p>
-            <h2 className="mt-3 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-              Clear structure, real practice, fast answers
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-[#475569]">
-              Every part of OrionCampus works together so you spend your time
-              learning skills, not organizing notes across ten websites.
-            </p>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {learningPillars.map((pillar) => {
-              const Icon = pillar.icon;
-
-              return (
-                <article
-                  key={pillar.title}
-                  className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#FAF9F6] p-6"
-                >
-                  <div>
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] text-[#1B3B8C]">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-5 font-serif text-xl font-semibold text-[#0F172A]">
-                      {pillar.title}
-                    </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#475569]">
-                      {pillar.description}
-                    </p>
-                  </div>
-                  <p className="mt-6 border-t border-[#E2E8F0] pt-4 text-xs font-medium text-[#334155]">
-                    {pillar.detail}
-                  </p>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
       {/* Bottom Call to Action */}
-      <section className="border-t border-[#E2E8F0] bg-[#FAF9F6]">
-        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-8 sm:p-10 md:flex-row md:items-center">
+      <section className="border-t border-[#E2E8F0] bg-[#FFFFFF]">
+        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-[#CBD5E1] bg-[#FAF9F6] p-8 sm:p-10 md:flex-row md:items-center">
             <div className="max-w-xl">
               <h2 className="font-serif text-2xl font-semibold text-[#0F172A] sm:text-3xl">
-                Ready to build a strong Networking foundation?
+                Ready to begin with Module 1 free?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#475569] sm:text-base">
-                Create your account to prepare for saved lesson progress, lab
-                scores, and reading history across web and Android.
+                Preview the opening lesson of any discipline, then create a free
+                account to unlock all 112 modules, interactive labs, saved
+                progress, and verifiable certificates.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
@@ -475,14 +432,14 @@ export default function HomePage() {
                 href="/auth/signup"
                 className="inline-flex items-center gap-2 rounded-md bg-[#1B3B8C] px-5 py-2.5 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
               >
-                <span>Get Started</span>
+                <span>Create Free Account</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/labs"
                 className="inline-flex items-center rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
               >
-                View Practice Labs
+                Explore Practice Labs
               </Link>
             </div>
           </div>

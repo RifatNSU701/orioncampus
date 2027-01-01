@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronDown, Circle, List } from "lucide-react";
+import { CheckCircle2, ChevronDown, Circle, List, Lock } from "lucide-react";
 import type { PhaseGroup } from "@/lib/course-data";
 
 interface LessonSidebarProps {
@@ -11,6 +11,7 @@ interface LessonSidebarProps {
   completedLessonIds: string[];
   totalLessons: number;
   courseHref?: string;
+  isSignedIn?: boolean;
 }
 
 export function LessonSidebar({
@@ -19,6 +20,7 @@ export function LessonSidebar({
   completedLessonIds,
   totalLessons,
   courseHref = "/course",
+  isSignedIn = true,
 }: LessonSidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const completedSet = new Set(completedLessonIds);
@@ -62,6 +64,7 @@ export function LessonSidebar({
                 if (!mod.lesson) return null;
                 const isActive = mod.lesson.slug === currentSlug;
                 const isDone = completedSet.has(mod.lesson.id);
+                const isGuestLocked = !isSignedIn && mod.moduleNumber > 1;
 
                 return (
                   <li key={mod.lesson.id}>
@@ -71,12 +74,19 @@ export function LessonSidebar({
                       className={`flex items-start gap-2.5 rounded-md px-2.5 py-2 text-xs leading-snug transition-colors ${
                         isActive
                           ? "bg-[#EFF4FC] font-semibold text-[#1B3B8C]"
-                          : "text-[#334155] hover:bg-[#FAF9F6] hover:text-[#0F172A]"
+                          : isGuestLocked
+                            ? "text-[#64748B] hover:bg-[#FAF9F6] hover:text-[#334155]"
+                            : "text-[#334155] hover:bg-[#FAF9F6] hover:text-[#0F172A]"
                       }`}
                     >
                       {isDone ? (
                         <CheckCircle2
                           className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D]"
+                          aria-hidden="true"
+                        />
+                      ) : isGuestLocked ? (
+                        <Lock
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#94A3B8]"
                           aria-hidden="true"
                         />
                       ) : (

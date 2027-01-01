@@ -44,7 +44,7 @@ export const FALLBACK_EXAM_DEFINITIONS: FallbackExamSeed[] = [
   {
     courseSlug: NETWORKING_COURSE_SLUG,
     slug: NETWORKING_FINAL_EXAM_SLUG,
-    title: "Networking Mastery Final Exam",
+    title: "Computer Networking Final Exam",
     examType: "course_final",
     classNumber: null,
     sequenceOrder: 1,
@@ -109,7 +109,7 @@ export const FALLBACK_EXAM_DEFINITIONS: FallbackExamSeed[] = [
   {
     courseSlug: CYBERSECURITY_COURSE_SLUG,
     slug: "cybersecurity-course-final",
-    title: "Cybersecurity Mastery Course Final Exam",
+    title: "Cybersecurity Course Final Exam",
     examType: "course_final",
     classNumber: null,
     sequenceOrder: 5,
@@ -148,7 +148,7 @@ export const FALLBACK_EXAM_DEFINITIONS: FallbackExamSeed[] = [
   {
     courseSlug: ISAD_COURSE_SLUG,
     slug: "isad-course-final",
-    title: "Systems Analysis & Design Course Final Exam",
+    title: "Information System Analysis and Design Course Final Exam",
     examType: "course_final",
     classNumber: null,
     sequenceOrder: 3,

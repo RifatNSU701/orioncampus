@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     template: "%s | OrionCampus",
   },
   description:
-    "Master Networking from zero to advanced through one structured course, hands-on practice labs, and a searchable Topic Library.",
+    "Master Computer Networking, Cybersecurity, and Information System Analysis and Design through structured lessons, interactive labs, animated diagrams, and verifiable certificates.",
 };
 
 export default function RootLayout({

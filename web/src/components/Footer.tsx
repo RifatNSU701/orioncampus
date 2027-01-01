@@ -15,8 +15,8 @@ export function Footer() {
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#475569]">
               A structured learning platform built around one clear path per
-              subject. Starting with Networking from zero to advanced, with a
-              searchable library and hands-on practice.
+              discipline: Computer Networking, Cybersecurity, and Information
+              System Analysis and Design.
             </p>
           </div>
 
@@ -31,7 +31,7 @@ export function Footer() {
                     href="/course"
                     className="transition-colors hover:text-[#1B3B8C]"
                   >
-                    Networking Course
+                    Computer Networking
                   </Link>
                 </li>
                 <li>
@@ -39,7 +39,15 @@ export function Footer() {
                     href="/course?track=cybersecurity"
                     className="transition-colors hover:text-[#1B3B8C]"
                   >
-                    Cybersecurity Course
+                    Cybersecurity
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/course?track=systems-analysis-design"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    Information System Analysis and Design
                   </Link>
                 </li>
                 <li>
@@ -92,6 +100,14 @@ export function Footer() {
                 </li>
                 <li>
                   <Link
+                    href="/profile"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    My Profile
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/auth/login"
                     className="transition-colors hover:text-[#1B3B8C]"
                   >
@@ -127,7 +143,7 @@ export function Footer() {
                     href="/course"
                     className="transition-colors hover:text-[#1B3B8C]"
                   >
-                    Networking
+                    Computer Networking
                   </Link>
                 </li>
                 <li>
@@ -136,6 +152,14 @@ export function Footer() {
                     className="transition-colors hover:text-[#1B3B8C]"
                   >
                     Cybersecurity
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/course?track=systems-analysis-design"
+                    className="transition-colors hover:text-[#1B3B8C]"
+                  >
+                    Information System Analysis and Design
                   </Link>
                 </li>
                 <li className="text-[#64748B]">Sciences (Roadmap)</li>

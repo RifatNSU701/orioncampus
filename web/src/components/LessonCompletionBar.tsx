@@ -27,7 +27,7 @@ export function LessonCompletionBar({
   lessonId,
   lessonSlug,
   courseHref = "/course",
-  courseTitle = "Complete Networking Mastery: Zero to Advanced",
+  courseTitle = "Computer Networking",
   isSignedIn,
   isCompleted,
   previousLesson,

@@ -1,12 +1,13 @@
 import Image from "next/image";
 
 interface BrandLogoProps {
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   priority?: boolean;
   className?: string;
 }
 
 const sizeClasses: Record<NonNullable<BrandLogoProps["size"]>, string> = {
+  xs: "h-5",
   sm: "h-8",
   md: "h-10",
   lg: "h-12",

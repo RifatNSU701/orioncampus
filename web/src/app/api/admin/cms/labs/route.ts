@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getStandardCourseTitle } from "@/lib/course-constants";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,10 +60,14 @@ export async function GET() {
   }
 
   const supabaseAdmin = createAdminClient();
-  const [modulesRes, labsRes] = await Promise.all([
+  const [coursesRes, modulesRes, labsRes] = await Promise.all([
+    supabaseAdmin
+      .from("courses")
+      .select("id, slug, title")
+      .order("title", { ascending: true }),
     supabaseAdmin
       .from("modules")
-      .select("id, module_number, title, phase_title")
+      .select("id, course_id, module_number, title, phase_title")
       .order("module_number", { ascending: true }),
     supabaseAdmin
       .from("labs")
@@ -84,8 +89,28 @@ export async function GET() {
     );
   }
 
+  const courseLookup = new Map<string, { slug: string; title: string }>();
+  const courses = (coursesRes.data ?? []).map((c) => {
+    const entry = {
+      id: c.id,
+      slug: c.slug,
+      title: getStandardCourseTitle(c.slug, c.title),
+    };
+    courseLookup.set(c.id, { slug: entry.slug, title: entry.title });
+    return entry;
+  });
+
+  const enrichedModules = (modulesRes.data ?? []).map((mod) => {
+    const course = courseLookup.get(mod.course_id);
+    return {
+      ...mod,
+      course_slug: course?.slug ?? "",
+      course_title: course?.title ?? "",
+    };
+  });
+
   const moduleNumberById = new Map<string, number>();
-  for (const mod of modulesRes.data ?? []) {
+  for (const mod of enrichedModules) {
     moduleNumberById.set(mod.id, mod.module_number);
   }
 
@@ -100,7 +125,8 @@ export async function GET() {
     });
 
   return NextResponse.json({
-    modules: modulesRes.data ?? [],
+    courses,
+    modules: enrichedModules,
     labs,
   });
 }

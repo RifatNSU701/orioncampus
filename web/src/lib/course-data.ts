@@ -4,6 +4,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import {
   CYBERSECURITY_CLASS_META,
   CYBERSECURITY_COURSE_SLUG,
+  getStandardCourseTitle,
   ISAD_CLASS_META,
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
@@ -213,7 +214,7 @@ export async function fetchCourseHubData(
         return {
           id: row.id,
           slug: row.slug,
-          title: row.title,
+          title: getStandardCourseTitle(row.slug, row.title),
           description: row.description,
           levelRange: row.level_range,
           sectorSlug: sector?.slug ?? row.slug,

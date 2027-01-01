@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Award } from "lucide-react";
+import { getStandardCourseTitle } from "@/lib/course-constants";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { CertificateView } from "@/components/exam/CertificateView";
 
@@ -91,7 +92,10 @@ async function CertificateContent({
   ]);
 
   const titleBySlug = new Map(
-    (coursesRes.data ?? []).map((c) => [c.slug, c.title])
+    (coursesRes.data ?? []).map((c) => [
+      c.slug,
+      getStandardCourseTitle(c.slug, c.title),
+    ])
   );
 
   // Deduplicate to highest-scoring earned certificate per course.
@@ -134,9 +138,9 @@ async function CertificateContent({
             No certificate earned yet
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-            Unlock and pass a Course Final Exam (such as Networking Mastery or
-            Cybersecurity Mastery) to earn a printable, publicly verifiable
-            OrionCampus certificate.
+            Unlock and pass a Course Final Exam (Computer Networking,
+            Cybersecurity, or Information System Analysis and Design) to earn a
+            printable, publicly verifiable OrionCampus certificate.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link

@@ -14,11 +14,26 @@ import {
   X,
 } from "lucide-react";
 
+interface CmsCourse {
+  id: string;
+  slug: string;
+  title: string;
+}
+
 interface CmsModule {
   id: string;
+  course_slug?: string;
+  course_title?: string;
   module_number: number;
   title: string;
   phase_title: string;
+}
+
+function getCourseBadge(courseSlug?: string): string {
+  if (courseSlug === "complete-cybersecurity-mastery") return "CYB";
+  if (courseSlug === "complete-isad-mastery") return "ISAD";
+  if (courseSlug === "complete-networking-mastery") return "NET";
+  return "CRS";
 }
 
 interface CmsLab {
@@ -49,6 +64,7 @@ function toSlug(raw: string): string {
 }
 
 export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
+  const [courses, setCourses] = useState<CmsCourse[]>([]);
   const [modules, setModules] = useState<CmsModule[]>([]);
   const [labs, setLabs] = useState<CmsLab[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +75,7 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
   } | null>(null);
 
   const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
 
   // Editor state
@@ -86,6 +103,7 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
       try {
         const res = await fetch("/api/admin/cms/labs", { cache: "no-store" });
         const payload = (await res.json()) as {
+          courses?: CmsCourse[];
           modules?: CmsModule[];
           labs?: CmsLab[];
           error?: string;
@@ -95,6 +113,7 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
           setLoadError(payload.error || "Could not load labs.");
           return;
         }
+        setCourses(payload.courses ?? []);
         setModules(payload.modules ?? []);
         setLabs(payload.labs ?? []);
       } catch {
@@ -114,10 +133,12 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
   async function reloadLabs() {
     const res = await fetch("/api/admin/cms/labs", { cache: "no-store" });
     const payload = (await res.json()) as {
+      courses?: CmsCourse[];
       modules?: CmsModule[];
       labs?: CmsLab[];
     };
     if (res.ok) {
+      setCourses(payload.courses ?? []);
       setModules(payload.modules ?? []);
       setLabs(payload.labs ?? []);
     }
@@ -144,6 +165,10 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
   const filteredLabs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return labs.filter((lab) => {
+      const mod = moduleMap.get(lab.module_id);
+      if (courseFilter !== "all" && mod?.course_slug !== courseFilter) {
+        return false;
+      }
       if (typeFilter !== "all" && lab.lab_type !== typeFilter) {
         return false;
       }
@@ -153,7 +178,7 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
         lab.slug.toLowerCase().includes(q)
       );
     });
-  }, [labs, search, typeFilter]);
+  }, [labs, search, courseFilter, typeFilter, moduleMap]);
 
   function openCreate() {
     setEditingId(null);
@@ -337,13 +362,29 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
               />
             </div>
 
+            {courses.length > 0 && (
+              <select
+                value={courseFilter}
+                onChange={(e) => setCourseFilter(e.target.value)}
+                aria-label="Filter by course"
+                className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+              >
+                <option value="all">All Courses ({labs.length})</option>
+                {courses.map((course) => (
+                  <option key={course.slug} value={course.slug}>
+                    {course.title}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
               aria-label="Filter by lab type"
               className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
             >
-              <option value="all">All Types ({labs.length})</option>
+              <option value="all">All Types</option>
               {LAB_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -389,9 +430,18 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
                   return (
                     <tr key={lab.id} className="hover:bg-[#FAF9F6]/60">
                       <td className="px-5 py-3.5 font-mono text-xs font-semibold text-[#1B3B8C]">
-                        {mod
-                          ? `M${String(mod.module_number).padStart(2, "0")}`
-                          : "--"}
+                        <div className="flex items-center gap-1.5">
+                          {mod?.course_slug && (
+                            <span className="rounded border border-[#DBEAFE] bg-[#EFF4FC] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B3B8C]">
+                              {getCourseBadge(mod.course_slug)}
+                            </span>
+                          )}
+                          <span>
+                            {mod
+                              ? `M${String(mod.module_number).padStart(2, "0")}`
+                              : "--"}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-4 py-3.5 font-medium text-[#0F172A]">
                         {lab.title}

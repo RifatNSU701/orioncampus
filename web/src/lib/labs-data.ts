@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { getStandardCourseTitle } from "@/lib/course-constants";
 
 export type LabType =
   | "subnetting"
@@ -217,8 +218,10 @@ export async function fetchLabsHubData(): Promise<LabsHubData> {
           moduleTitle: mod?.title ?? "Course Module",
           phaseTitle: mod?.phase_title ?? "OrionCampus Course",
           courseSlug: courseObj?.slug ?? "complete-networking-mastery",
-          courseTitle:
-            courseObj?.title ?? "Complete Networking Mastery: Zero to Advanced",
+          courseTitle: getStandardCourseTitle(
+            courseObj?.slug ?? "complete-networking-mastery",
+            courseObj?.title
+          ),
           sectorSlug: sectorObj?.slug ?? "networking",
           sectorTitle: sectorObj?.title ?? "Networking",
           lessonSlug: lessonSlugByModule.get(row.module_id) ?? null,

@@ -5,33 +5,41 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Award,
   BookOpen,
   CheckCircle2,
+  ClipboardList,
+  ExternalLink,
   FlaskConical,
   Library,
   Loader2,
   RefreshCw,
-  RotateCcw,
   Search,
   Shield,
-  Trash2,
+  ShieldCheck,
+  SlidersHorizontal,
   UserCheck,
-  UserMinus,
   Users,
   X,
 } from "lucide-react";
-import type {
-  AdminDashboardPayload,
-  AdminUserRow,
-} from "@/lib/admin-data";
+import type { AdminDashboardPayload, AdminUserRow } from "@/lib/admin-data";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { AdminLessonsCms } from "@/components/admin/AdminLessonsCms";
 import { AdminTopicsCms } from "@/components/admin/AdminTopicsCms";
 import { AdminLabsCms } from "@/components/admin/AdminLabsCms";
+import { AdminExamsTab } from "@/components/admin/AdminExamsTab";
+import { AdminAuditLogTab } from "@/components/admin/AdminAuditLogTab";
+import { AdminStudentDossierDrawer } from "@/components/admin/AdminStudentDossierDrawer";
 
-type AdminTabKey = "users" | "lessons" | "topics" | "labs";
+type AdminTabKey =
+  | "students"
+  | "exams"
+  | "lessons"
+  | "topics"
+  | "labs"
+  | "audit";
 
-type FilterKey = "all" | "active" | "completed" | "suspended";
+type StatusFilterKey = "all" | "active" | "suspended";
 
 type AdminAction =
   | "suspend"
@@ -55,24 +63,6 @@ interface AdminDashboardClientProps {
   };
 }
 
-const ACTION_LABELS: Record<string, string> = {
-  suspend: "Suspended account",
-  activate: "Activated account",
-  reset_progress: "Reset progress",
-  mark_completed: "Marked course complete",
-  revoke_completed: "Revoked completion",
-  delete_user: "Deleted account",
-  cms_create_lesson: "Created lesson",
-  cms_update_lesson: "Updated lesson",
-  cms_delete_lesson: "Deleted lesson",
-  cms_create_topic: "Created topic",
-  cms_update_topic: "Updated topic",
-  cms_delete_topic: "Deleted topic",
-  cms_create_lab: "Created lab",
-  cms_update_lab: "Updated lab",
-  cms_delete_lab: "Deleted lab",
-};
-
 const ACTION_SUCCESS_MESSAGES: Record<AdminAction, string> = {
   suspend: "The user account has been suspended.",
   activate: "The user account has been reactivated.",
@@ -82,18 +72,13 @@ const ACTION_SUCCESS_MESSAGES: Record<AdminAction, string> = {
   delete_user: "The user account has been permanently deleted.",
 };
 
-function formatDateTime(iso: string | null): string {
-  if (!iso) return "Never";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Unknown";
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date);
+function getInitials(name: string | null, email: string): string {
+  const source = name?.trim() || email.split("@")[0] || "ST";
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
 }
 
 export function AdminDashboardClient({
@@ -101,12 +86,13 @@ export function AdminDashboardClient({
   currentAdmin,
 }: AdminDashboardClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<AdminTabKey>("users");
+  const [activeTab, setActiveTab] = useState<AdminTabKey>("students");
   const [data, setData] = useState<AdminDashboardPayload>(initialData);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilterKey>("all");
   const [refreshing, setRefreshing] = useState(false);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [pendingConfirm, setPendingConfirm] =
     useState<PendingConfirmation | null>(null);
   const [confirmReason, setConfirmReason] = useState("");
@@ -126,26 +112,42 @@ export function AdminDashboardClient({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pendingConfirm, busyUserId]);
 
+  const selectedUser = useMemo(() => {
+    if (!selectedUserId) return null;
+    return data.users.find((u) => u.id === selectedUserId) ?? null;
+  }, [data.users, selectedUserId]);
+
+  const selectedUserExamAttempts = useMemo(() => {
+    if (!selectedUserId) return [];
+    return data.examAttempts.filter((a) => a.user_id === selectedUserId);
+  }, [data.examAttempts, selectedUserId]);
+
   const filteredUsers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
     return data.users.filter((user) => {
-      if (activeFilter === "active" && user.status !== "active") {
+      if (statusFilter === "active" && user.status !== "active") {
         return false;
       }
-      if (activeFilter === "suspended" && user.status !== "suspended") {
-        return false;
-      }
-      if (activeFilter === "completed" && !user.course_completed_at) {
+      if (statusFilter === "suspended" && user.status !== "suspended") {
         return false;
       }
       if (!query) return true;
 
-      const name = (user.full_name ?? "").toLowerCase();
-      const email = user.email.toLowerCase();
-      return name.includes(query) || email.includes(query);
+      const phoneCombined = [user.phone_country_code, user.phone_number]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return (
+        (user.full_name ?? "").toLowerCase().includes(query) ||
+        user.email.toLowerCase().includes(query) ||
+        phoneCombined.includes(query) ||
+        (user.institute ?? "").toLowerCase().includes(query) ||
+        (user.occupation ?? "").toLowerCase().includes(query)
+      );
     });
-  }, [data.users, searchQuery, activeFilter]);
+  }, [data.users, searchQuery, statusFilter]);
 
   async function refreshDashboard(showFeedback = false) {
     setRefreshing(true);
@@ -163,7 +165,7 @@ export function AdminDashboardClient({
         const message =
           "error" in payload && payload.error
             ? payload.error
-            : "Could not refresh user data.";
+            : "Could not refresh console data.";
         setFeedback({ type: "error", message });
         return;
       }
@@ -172,13 +174,13 @@ export function AdminDashboardClient({
       if (showFeedback) {
         setFeedback({
           type: "success",
-          message: "User list and activity log refreshed.",
+          message: "Directory, exams, and audit log refreshed.",
         });
       }
     } catch {
       setFeedback({
         type: "error",
-        message: "Could not reach the server to refresh user data.",
+        message: "Could not reach the server to refresh data.",
       });
     } finally {
       setRefreshing(false);
@@ -220,6 +222,10 @@ export function AdminDashboardClient({
         return;
       }
 
+      if (action === "delete_user" && selectedUserId === user.id) {
+        setSelectedUserId(null);
+      }
+
       await refreshDashboard(false);
       setFeedback({
         type: "success",
@@ -245,98 +251,144 @@ export function AdminDashboardClient({
     router.refresh();
   }
 
-  const filterTabs: Array<{ key: FilterKey; label: string; count: number }> = [
-    { key: "all", label: "All", count: data.stats.totalUsers },
-    { key: "active", label: "Active", count: data.stats.activeUsers },
-    {
-      key: "completed",
-      label: "Completed Course",
-      count: data.stats.completedUsers,
-    },
-    { key: "suspended", label: "Suspended", count: data.stats.suspendedUsers },
-  ];
-
   const kpiCards = [
     {
-      label: "Total Users",
+      label: "Total Students",
       value: data.stats.totalUsers,
-      detail: `${data.stats.totalLessons} published lessons tracked`,
+      detail: `+${data.stats.newLast7Days} last 7 days`,
       icon: Users,
       tone: "text-[#1B3B8C]",
     },
     {
-      label: "Active Users",
+      label: "Active Accounts",
       value: data.stats.activeUsers,
-      detail: `${data.stats.suspendedUsers} suspended accounts`,
+      detail: `${data.stats.suspendedUsers} suspended`,
       icon: UserCheck,
       tone: "text-[#15803D]",
     },
     {
-      label: "Completed Full Course",
-      value: data.stats.completedUsers,
-      detail: "Marked as finished",
-      icon: CheckCircle2,
+      label: "Modules Completed",
+      value: data.stats.totalModulesCompleted,
+      detail: `${data.stats.totalLessons} published lessons`,
+      icon: BookOpen,
+      tone: "text-[#1B3B8C]",
+    },
+    {
+      label: "Exams Passed",
+      value: data.stats.totalExamsPassed,
+      detail: `${data.examAttempts.length} total attempts`,
+      icon: ShieldCheck,
       tone: "text-[#15803D]",
     },
     {
-      label: "New Signups (Last 7 Days)",
-      value: data.stats.newLast7Days,
-      detail: "Joined this week",
-      icon: Shield,
-      tone: "text-[#1B3B8C]",
+      label: "Certificates Issued",
+      value: data.stats.totalCertificatesIssued,
+      detail: "Verifiable credentials",
+      icon: Award,
+      tone: "text-[#B45309]",
+    },
+  ];
+
+  const statusTabs: Array<{
+    key: StatusFilterKey;
+    label: string;
+    count: number;
+  }> = [
+    { key: "all", label: "All", count: data.stats.totalUsers },
+    { key: "active", label: "Active", count: data.stats.activeUsers },
+    { key: "suspended", label: "Suspended", count: data.stats.suspendedUsers },
+  ];
+
+  const navTabs: Array<{
+    key: AdminTabKey;
+    label: string;
+    icon: typeof Users;
+    badge?: number;
+  }> = [
+    {
+      key: "students",
+      label: "Students",
+      icon: Users,
+      badge: data.stats.totalUsers,
+    },
+    {
+      key: "exams",
+      label: "Exams & Certificates",
+      icon: Award,
+      badge: data.stats.totalCertificatesIssued,
+    },
+    { key: "lessons", label: "Lessons CMS", icon: BookOpen },
+    { key: "topics", label: "Topics CMS", icon: Library },
+    { key: "labs", label: "Labs CMS", icon: FlaskConical },
+    {
+      key: "audit",
+      label: "Audit Log",
+      icon: ClipboardList,
+      badge: data.auditLogs.length,
     },
   ];
 
   return (
-    <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 border-b border-[#E2E8F0] pb-6 md:flex-row md:items-end md:justify-between">
-        <div>
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-            <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-            Owner Console
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-            OrionCampus Admin Console
-          </h1>
-          <p className="mt-1.5 text-sm text-[#475569]">
-            Signed in as{" "}
-            <span className="font-medium text-[#0F172A]">
-              {currentAdmin.full_name?.trim() || currentAdmin.email}
-            </span>
-          </p>
-        </div>
+    <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      {/* Executive Header Bar */}
+      <header className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
+        <div className="h-1.5 w-full bg-[#1B3B8C]" />
+        <div className="flex flex-col gap-4 px-6 py-5 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
+              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+              Owner Administration Portal
+            </p>
+            <h1 className="mt-1.5 font-serif text-3xl font-semibold tracking-tight text-[#0F172A]">
+              OrionCampus Administration
+            </h1>
+            <p className="mt-1 text-xs text-[#475569]">
+              Signed in as{" "}
+              <span className="font-medium text-[#0F172A]">
+                {currentAdmin.full_name?.trim() || currentAdmin.email}
+              </span>{" "}
+              ({currentAdmin.email})
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => refreshDashboard(true)}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC] disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`h-4 w-4 text-[#475569] ${
-                refreshing ? "animate-spin" : ""
-              }`}
-              aria-hidden="true"
-            />
-            <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="inline-flex items-center rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-4 py-2 text-sm font-medium text-[#0F172A] transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
-          >
-            Sign Out
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#DBEAFE] bg-[#EFF4FC] px-3.5 py-2 text-xs font-semibold text-[#1B3B8C] transition-colors hover:bg-[#DBEAFE] sm:text-sm"
+            >
+              <span>Live Site</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => void refreshDashboard(true)}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC] disabled:opacity-60 sm:text-sm"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-[#475569] ${
+                  refreshing ? "animate-spin" : ""
+                }`}
+                aria-hidden="true"
+              />
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#0F172A] transition-colors hover:bg-[#F8FAFC] sm:text-sm"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Feedback Banner */}
+      {/* Global Feedback Banner */}
       {feedback && (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`mt-6 flex items-start justify-between gap-3 rounded-lg border p-4 text-sm ${
+          className={`mt-5 flex items-start justify-between gap-3 rounded-lg border p-4 text-sm ${
             feedback.type === "success"
               ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
               : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
@@ -367,20 +419,40 @@ export function AdminDashboardClient({
         </div>
       )}
 
-      {/* 4-Tab Institutional Console Navigation */}
-      <div
+      {/* Top 5 Executive KPI Cards */}
+      <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold tracking-wider text-[#475569] uppercase">
+                  {card.label}
+                </p>
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${card.tone}`}
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="mt-2.5 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
+                {card.value}
+              </p>
+              <p className="mt-1 text-xs text-[#64748B]">{card.detail}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Section Navigation Tabs */}
+      <nav
         role="tablist"
-        aria-label="Admin console sections"
-        className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-2"
+        aria-label="Administration sections"
+        className="mt-6 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-2"
       >
-        {(
-          [
-            { key: "users", label: "Users & Progress", icon: Users },
-            { key: "lessons", label: "Lessons CMS", icon: BookOpen },
-            { key: "topics", label: "Topic Library CMS", icon: Library },
-            { key: "labs", label: "Labs & Challenges CMS", icon: FlaskConical },
-          ] as Array<{ key: AdminTabKey; label: string; icon: typeof Users }>
-        ).map((tab) => {
+        {navTabs.map((tab) => {
           const Icon = tab.icon;
           const selected = activeTab === tab.key;
           return (
@@ -390,7 +462,7 @@ export function AdminDashboardClient({
               role="tab"
               aria-selected={selected}
               onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 selected
                   ? "bg-[#1B3B8C] text-[#FFFFFF]"
                   : "text-[#475569] hover:bg-[#FAF9F6] hover:text-[#0F172A]"
@@ -398,458 +470,299 @@ export function AdminDashboardClient({
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               <span>{tab.label}</span>
+              {typeof tab.badge === "number" && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                    selected
+                      ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
+                      : "bg-[#F1F5F9] text-[#475569]"
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              )}
             </button>
           );
         })}
-      </div>
+      </nav>
 
-      {activeTab === "lessons" && (
-        <div className="mt-6">
-          <AdminLessonsCms onMutated={() => void refreshDashboard(false)} />
-        </div>
-      )}
-
-      {activeTab === "topics" && (
-        <div className="mt-6">
-          <AdminTopicsCms onMutated={() => void refreshDashboard(false)} />
-        </div>
-      )}
-
-      {activeTab === "labs" && (
-        <div className="mt-6">
-          <AdminLabsCms onMutated={() => void refreshDashboard(false)} />
-        </div>
-      )}
-
-      {activeTab === "users" && (
-        <>
-      {/* KPI Cards */}
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {kpiCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium tracking-wide text-[#475569] uppercase">
-                  {card.label}
-                </p>
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${card.tone}`}
+      {/* Active Tab Body */}
+      <div className="mt-6">
+        {activeTab === "students" && (
+          <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
+            <div className="flex flex-col gap-4 border-b border-[#E2E8F0] p-5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative w-full lg:max-w-md">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
                   aria-hidden="true"
                 />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search name, email, phone, institute, or occupation..."
+                  aria-label="Search students"
+                  className="block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] py-2 pr-3.5 pl-10 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none"
+                />
               </div>
-              <p className="mt-3 font-serif text-3xl font-semibold text-[#0F172A] tabular-nums">
-                {card.value}
-              </p>
-              <p className="mt-1 text-xs text-[#64748B]">{card.detail}</p>
-            </div>
-          );
-        })}
-      </div>
 
-      {/* Search & Filter Controls */}
-      <div className="mt-10 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
-        <div className="flex flex-col gap-4 border-b border-[#E2E8F0] p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative w-full lg:max-w-sm">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name or email..."
-              aria-label="Search users by name or email"
-              className="block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] py-2 pr-3.5 pl-10 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none"
-            />
-          </div>
-
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Filter users"
-          >
-            {filterTabs.map((tab) => {
-              const isSelected = activeFilter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveFilter(tab.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                    isSelected
-                      ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
-                      : "border-[#CBD5E1] bg-[#FAF9F6] text-[#334155] hover:border-[#94A3B8]"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
-                      isSelected
-                        ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
-                        : "bg-[#E2E8F0] text-[#334155]"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Users Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] text-xs font-semibold tracking-wider text-[#475569] uppercase">
-                <th className="px-5 py-3.5">User</th>
-                <th className="px-4 py-3.5">Role</th>
-                <th className="px-4 py-3.5">Signed Up</th>
-                <th className="px-4 py-3.5">Course Progress</th>
-                <th className="px-4 py-3.5">Exam &amp; Certificate</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5">Last Active</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
-              {filteredUsers.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="px-5 py-12 text-center text-sm text-[#475569]"
-                  >
-                    No users match your current search or filter.
-                  </td>
-                </tr>
-              ) : (
-                filteredUsers.map((user) => {
-                  const isSelf = user.id === currentAdmin.id;
-                  const isBusy = busyUserId === user.id;
-                  const totalLessons = data.stats.totalLessons;
-                  const pct =
-                    totalLessons > 0
-                      ? Math.min(
-                          100,
-                          Math.round(
-                            (user.lessons_completed / totalLessons) * 100
-                          )
-                        )
-                      : user.course_completed_at
-                        ? 100
-                        : 0;
-
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Filter student status"
+              >
+                {statusTabs.map((tab) => {
+                  const isSelected = statusFilter === tab.key;
                   return (
-                    <tr
-                      key={user.id}
-                      className="align-top transition-colors hover:bg-[#FAF9F6]/60"
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                        isSelected
+                          ? "border-[#1B3B8C] bg-[#1B3B8C] text-[#FFFFFF]"
+                          : "border-[#CBD5E1] bg-[#FAF9F6] text-[#334155] hover:border-[#94A3B8]"
+                      }`}
                     >
-                      <td className="px-5 py-4">
-                        <p className="font-medium text-[#0F172A]">
-                          {user.full_name?.trim() || "Unnamed user"}
-                          {isSelf && (
-                            <span className="ml-2 rounded border border-[#DBEAFE] bg-[#EFF4FC] px-1.5 py-0.5 text-[10px] font-medium text-[#1B3B8C] uppercase">
-                              You
-                            </span>
-                          )}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[#475569]">
-                          {user.email}
-                        </p>
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${
-                            user.role === "admin"
-                              ? "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
-                              : "border-[#E2E8F0] bg-[#FAF9F6] text-[#334155]"
-                          }`}
-                        >
-                          {user.role}
-                        </span>
-                      </td>
-
-                      <td
-                        className="px-4 py-4 font-mono text-xs text-[#334155] tabular-nums"
-                        suppressHydrationWarning
+                      <span>{tab.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
+                          isSelected
+                            ? "bg-[#FFFFFF]/20 text-[#FFFFFF]"
+                            : "bg-[#E2E8F0] text-[#334155]"
+                        }`}
                       >
-                        {formatDateTime(user.created_at)}
-                      </td>
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                      <td className="min-w-[180px] px-4 py-4">
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              user.course_completed_at
-                                ? "bg-[#15803D]"
-                                : "bg-[#1B3B8C]"
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <p className="mt-1.5 text-xs text-[#334155] tabular-nums">
-                          {user.lessons_completed} / {totalLessons} lessons
-                          <span className="text-[#64748B]">
-                            {" "}
-                            &middot; {user.labs_passed} labs passed
-                          </span>
-                        </p>
-                        {user.average_score > 0 && (
-                          <p className="mt-0.5 text-[11px] text-[#64748B] tabular-nums">
-                            Avg lab score: {user.average_score}%
-                          </p>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        {user.best_exam_score !== null ? (
-                          <div className="space-y-1">
-                            <p className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
-                              Best: {user.best_exam_score}%
-                            </p>
-                            {user.certificate_code ? (
-                              <Link
-                                href={`/verify/${encodeURIComponent(user.certificate_code)}`}
-                                className="inline-block font-mono text-[11px] font-medium text-[#1B3B8C] underline underline-offset-2 hover:text-[#152E6E]"
-                              >
-                                {user.certificate_code}
-                              </Link>
-                            ) : (
-                              <p className="text-[11px] text-[#64748B]">
-                                Not passed yet
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-[#94A3B8]">
-                            No attempts
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-4">
-                        <div className="flex flex-col items-start gap-1.5">
-                          <span
-                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                              user.status === "active"
-                                ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                                : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                            }`}
-                          >
-                            {user.status === "active" ? "Active" : "Suspended"}
-                          </span>
-                          {user.course_completed_at && (
-                            <span className="inline-flex rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-0.5 text-xs font-medium text-[#15803D]">
-                              Completed
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1040px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] text-xs font-semibold tracking-wider text-[#475569] uppercase">
+                    <th className="px-5 py-3.5">Student</th>
+                    <th className="px-4 py-3.5">Phone</th>
+                    <th className="px-4 py-3.5">Occupation &amp; Institute</th>
+                    <th className="px-4 py-3.5">Progress &amp; Certificates</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">Dossier</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0]">
+                  {filteredUsers.length === 0 ? (
+                    <tr>
                       <td
-                        className="px-4 py-4 font-mono text-xs text-[#334155] tabular-nums"
-                        suppressHydrationWarning
+                        colSpan={6}
+                        className="px-5 py-12 text-center text-sm text-[#475569]"
                       >
-                        {formatDateTime(user.last_active_at)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          {user.status === "active" ? (
-                            <button
-                              type="button"
-                              disabled={isBusy || isSelf}
-                              onClick={() => executeAction(user, "suspend")}
-                              title={
-                                isSelf
-                                  ? "You cannot suspend your own account."
-                                  : "Suspend account"
-                              }
-                              className="inline-flex items-center gap-1 rounded border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-xs font-medium text-[#92400E] transition-colors hover:bg-[#FEF3C7] disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              <UserMinus
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                              <span>Suspend</span>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => executeAction(user, "activate")}
-                              className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-1 text-xs font-medium text-[#15803D] transition-colors hover:bg-[#DCFCE7] disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              <UserCheck
-                                className="h-3 w-3"
-                                aria-hidden="true"
-                              />
-                              <span>Activate</span>
-                            </button>
-                          )}
-
-                          {user.course_completed_at ? (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                executeAction(user, "revoke_completed")
-                              }
-                              className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              Revoke
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                executeAction(user, "mark_completed")
-                              }
-                              className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#1B3B8C] transition-colors hover:bg-[#EFF4FC] disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              Mark Complete
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setConfirmReason("");
-                              setPendingConfirm({
-                                user,
-                                action: "reset_progress",
-                              });
-                            }}
-                            className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#334155] transition-colors hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-45"
-                          >
-                            <RotateCcw
-                              className="h-3 w-3"
-                              aria-hidden="true"
-                            />
-                            <span>Reset Progress</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={isBusy || isSelf}
-                            onClick={() => {
-                              setConfirmReason("");
-                              setPendingConfirm({
-                                user,
-                                action: "delete_user",
-                              });
-                            }}
-                            title={
-                              isSelf
-                                ? "You cannot delete your own account."
-                                : "Delete account"
-                            }
-                            className="inline-flex items-center gap-1 rounded border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-medium text-[#991B1B] transition-colors hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-45"
-                          >
-                            <Trash2 className="h-3 w-3" aria-hidden="true" />
-                            <span>Delete</span>
-                          </button>
-                        </div>
+                        No accounts match your current search or filter.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Recent Admin Activity Log */}
-      <div className="mt-10 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
-        <div className="border-b border-[#E2E8F0] px-5 py-4">
-          <h2 className="font-serif text-xl font-semibold text-[#0F172A]">
-            Recent Admin Activity Log
-          </h2>
-          <p className="mt-1 text-xs text-[#475569]">
-            Showing the latest 25 recorded administrator actions.
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] bg-[#FAF9F6] text-xs font-semibold tracking-wider text-[#475569] uppercase">
-                <th className="px-5 py-3">Action</th>
-                <th className="px-4 py-3">Target User</th>
-                <th className="px-4 py-3">Performed By</th>
-                <th className="px-4 py-3">Note</th>
-                <th className="px-5 py-3 text-right">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
-              {data.auditLogs.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="px-5 py-10 text-center text-sm text-[#475569]"
-                  >
-                    No administrator actions have been recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                data.auditLogs.map((log) => {
-                  const reasonText =
-                    typeof log.details.reason === "string" &&
-                    log.details.reason.trim().length > 0
-                      ? log.details.reason.trim()
-                      : typeof log.details.slug === "string"
-                        ? log.details.slug
+                  ) : (
+                    filteredUsers.map((user) => {
+                      const isSelf = user.id === currentAdmin.id;
+                      const formattedPhone = user.phone_number
+                        ? [user.phone_country_code, user.phone_number]
+                            .filter(Boolean)
+                            .join(" ")
                         : null;
-                  const cmsTarget =
-                    typeof log.details.title === "string" &&
-                    log.details.title.trim().length > 0
-                      ? log.details.title.trim()
-                      : null;
+                      const totalMods = user.course_progress.reduce(
+                        (s, cp) => s + cp.modules_total,
+                        0
+                      );
+                      const pct =
+                        totalMods > 0
+                          ? Math.min(
+                              100,
+                              Math.round(
+                                (user.modules_completed / totalMods) * 100
+                              )
+                            )
+                          : 0;
 
-                  return (
-                    <tr key={log.id} className="hover:bg-[#FAF9F6]/60">
-                      <td className="px-5 py-3.5 font-medium text-[#0F172A]">
-                        {ACTION_LABELS[log.action] ?? log.action}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-[#334155]">
-                        {log.target_user_id ? log.target_label : cmsTarget || log.target_label}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-[#475569]">
-                        {log.admin_label}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-[#475569]">
-                        {reasonText || "None"}
-                      </td>
-                      <td
-                        className="px-5 py-3.5 text-right font-mono text-xs text-[#475569] tabular-nums"
-                        suppressHydrationWarning
-                      >
-                        {formatDateTime(log.created_at)}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                      return (
+                        <tr
+                          key={user.id}
+                          className="align-middle transition-colors hover:bg-[#FAF9F6]/70"
+                        >
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              {user.avatar_url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={user.avatar_url}
+                                  alt={user.full_name || user.email}
+                                  className="h-10 w-10 shrink-0 rounded-full border border-[#CBD5E1] object-cover"
+                                />
+                              ) : (
+                                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] text-xs font-semibold text-[#1B3B8C]">
+                                  {getInitials(user.full_name, user.email)}
+                                </span>
+                              )}
+
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-[#0F172A]">
+                                  {user.full_name?.trim() || "Unnamed user"}
+                                  {user.role === "admin" && (
+                                    <span className="ml-2 rounded border border-[#DBEAFE] bg-[#EFF4FC] px-1.5 py-0.5 text-[10px] font-semibold text-[#1B3B8C] uppercase">
+                                      Admin
+                                    </span>
+                                  )}
+                                  {isSelf && (
+                                    <span className="ml-1.5 rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 text-[10px] font-medium text-[#64748B] uppercase">
+                                      You
+                                    </span>
+                                  )}
+                                </p>
+                                <p className="mt-0.5 truncate text-xs text-[#475569]">
+                                  {user.email}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            {formattedPhone ? (
+                              <span className="font-mono text-xs text-[#0F172A] tabular-nums">
+                                {formattedPhone}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-[#94A3B8]">
+                                Not set
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <p className="text-xs font-medium text-[#0F172A]">
+                              {user.occupation || (
+                                <span className="font-normal text-[#94A3B8]">
+                                  Occupation not set
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-0.5 text-xs text-[#64748B]">
+                              {user.institute || "Institute not set"}
+                            </p>
+                          </td>
+
+                          <td className="min-w-[200px] px-4 py-4">
+                            <div className="flex items-center justify-between text-[11px] text-[#475569] tabular-nums">
+                              <span>
+                                {user.modules_completed} / {totalMods} modules
+                              </span>
+                              <span className="font-mono text-[#0F172A]">
+                                {pct}%
+                              </span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                              <div
+                                className={`h-full rounded-full ${
+                                  user.course_completed_at || pct >= 100
+                                    ? "bg-[#15803D]"
+                                    : "bg-[#1B3B8C]"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-[#64748B] tabular-nums">
+                              <span>{user.labs_passed} labs</span>
+                              <span>&middot;</span>
+                              <span>{user.exams_passed} exams</span>
+                              {user.certificate_codes.length > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded border border-[#BBF7D0] bg-[#F0FDF4] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#15803D]">
+                                  <Award className="h-2.5 w-2.5" aria-hidden="true" />
+                                  {user.certificate_codes.length} cert
+                                  {user.certificate_codes.length > 1 ? "s" : ""}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-4">
+                            <span
+                              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                user.status === "active"
+                                  ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                                  : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                              }`}
+                            >
+                              {user.status === "active" ? "Active" : "Suspended"}
+                            </span>
+                          </td>
+
+                          <td className="px-5 py-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedUserId(user.id)}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-[#1B3B8C]/40 bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#1B3B8C] transition-colors hover:border-[#1B3B8C] hover:bg-[#EFF4FC]"
+                            >
+                              <SlidersHorizontal
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Inspect &amp; Manage</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "exams" && <AdminExamsTab attempts={data.examAttempts} />}
+
+        {activeTab === "lessons" && (
+          <AdminLessonsCms onMutated={() => void refreshDashboard(false)} />
+        )}
+
+        {activeTab === "topics" && (
+          <AdminTopicsCms onMutated={() => void refreshDashboard(false)} />
+        )}
+
+        {activeTab === "labs" && (
+          <AdminLabsCms onMutated={() => void refreshDashboard(false)} />
+        )}
+
+        {activeTab === "audit" && <AdminAuditLogTab logs={data.auditLogs} />}
       </div>
-        </>
+
+      {/* Student Dossier Drawer */}
+      {selectedUser && (
+        <AdminStudentDossierDrawer
+          key={selectedUser.id}
+          user={selectedUser}
+          examAttempts={selectedUserExamAttempts}
+          isSelf={selectedUser.id === currentAdmin.id}
+          isBusy={busyUserId === selectedUser.id}
+          profileSchemaReady={data.profileSchemaReady}
+          onClose={() => setSelectedUserId(null)}
+          onProfileSaved={async (message) => {
+            await refreshDashboard(false);
+            setFeedback({ type: "success", message });
+          }}
+          onAction={async (action) => {
+            await executeAction(selectedUser, action);
+          }}
+          onRequestConfirm={(action) => {
+            setConfirmReason("");
+            setPendingConfirm({ user: selectedUser, action });
+          }}
+        />
       )}
 
-      {/* Confirmation Dialog */}
+      {/* Confirmation Dialog (above drawer) */}
       {pendingConfirm && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0F172A]/55 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-dialog-title"
@@ -861,7 +774,7 @@ export function AdminDashboardClient({
           }}
         >
           <div
-            className="w-full max-w-md rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6"
+            className="w-full max-w-md rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
@@ -870,8 +783,8 @@ export function AdminDashboardClient({
                 className="font-serif text-xl font-semibold text-[#0F172A]"
               >
                 {pendingConfirm.action === "delete_user"
-                  ? "Delete user account?"
-                  : "Reset user progress?"}
+                  ? "Delete account permanently?"
+                  : "Reset student progress?"}
               </h3>
               <button
                 type="button"
@@ -913,7 +826,7 @@ export function AdminDashboardClient({
                 htmlFor="confirm-reason"
                 className="block text-xs font-medium text-[#334155]"
               >
-                Optional note for the activity log
+                Optional note for the audit log
               </label>
               <input
                 id="confirm-reason"
@@ -942,7 +855,7 @@ export function AdminDashboardClient({
                 type="button"
                 disabled={Boolean(busyUserId)}
                 onClick={() =>
-                  executeAction(
+                  void executeAction(
                     pendingConfirm.user,
                     pendingConfirm.action,
                     confirmReason

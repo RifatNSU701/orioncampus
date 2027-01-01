@@ -1,0 +1,749 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  ExternalLink,
+  Loader2,
+  RotateCcw,
+  Save,
+  Trash2,
+  UserCheck,
+  UserMinus,
+  X,
+} from "lucide-react";
+import type { AdminExamAttemptRow, AdminUserRow } from "@/lib/admin-data";
+import { DEFAULT_COUNTRY_CODE } from "@/lib/country-codes";
+import { CountryCodeSelect } from "@/components/CountryCodeSelect";
+
+const OCCUPATION_PRESETS = [
+  "Student",
+  "Job Seeker",
+  "Working Professional",
+  "Educator",
+  "Researcher",
+  "Entrepreneur",
+  "Other",
+] as const;
+
+const GENDER_OPTIONS = [
+  "Male",
+  "Female",
+  "Non-binary",
+  "Prefer not to say",
+] as const;
+
+function resolveInitialOccupation(saved: string | null): {
+  selectValue: string;
+  customValue: string;
+} {
+  const clean = saved?.trim() ?? "";
+  if (!clean) return { selectValue: "", customValue: "" };
+  const match = OCCUPATION_PRESETS.find(
+    (item) => item !== "Other" && item.toLowerCase() === clean.toLowerCase()
+  );
+  if (match) return { selectValue: match, customValue: "" };
+  return { selectValue: "Other", customValue: clean };
+}
+
+function getInitials(name: string | null, email: string): string {
+  const source = name?.trim() || email.split("@")[0] || "ST";
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return "Never";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Unknown";
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+interface AdminStudentDossierDrawerProps {
+  user: AdminUserRow;
+  examAttempts: AdminExamAttemptRow[];
+  isSelf: boolean;
+  isBusy: boolean;
+  profileSchemaReady: boolean;
+  onClose: () => void;
+  onProfileSaved: (message: string) => Promise<void>;
+  onAction: (
+    action: "suspend" | "activate" | "mark_completed" | "revoke_completed"
+  ) => Promise<void>;
+  onRequestConfirm: (action: "reset_progress" | "delete_user") => void;
+}
+
+export function AdminStudentDossierDrawer({
+  user,
+  examAttempts,
+  isSelf,
+  isBusy,
+  profileSchemaReady,
+  onClose,
+  onProfileSaved,
+  onAction,
+  onRequestConfirm,
+}: AdminStudentDossierDrawerProps) {
+  const initialOcc = resolveInitialOccupation(user.occupation);
+
+  const [fullName, setFullName] = useState(user.full_name ?? "");
+  const [countryCode, setCountryCode] = useState(
+    user.phone_country_code || DEFAULT_COUNTRY_CODE
+  );
+  const [phoneNumber, setPhoneNumber] = useState(user.phone_number ?? "");
+  const [dateOfBirth, setDateOfBirth] = useState(user.date_of_birth ?? "");
+  const [gender, setGender] = useState(user.gender ?? "");
+  const [occupationSelect, setOccupationSelect] = useState(
+    initialOcc.selectValue
+  );
+  const [customOccupation, setCustomOccupation] = useState(
+    initialOcc.customValue
+  );
+  const [institute, setInstitute] = useState(user.institute ?? "");
+
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [formSuccess, setFormSuccess] = useState("");
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !savingProfile && !removingAvatar && !isBusy) {
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [onClose, savingProfile, removingAvatar, isBusy]);
+
+  async function handleSaveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError("");
+    setFormSuccess("");
+
+    const trimmedName = fullName.trim().replace(/\s+/g, " ");
+    if (trimmedName.length < 2) {
+      setFormError("Full name must be at least 2 characters.");
+      return;
+    }
+
+    const trimmedPhone = phoneNumber.trim();
+    const resolvedOccupation =
+      occupationSelect === "Other"
+        ? customOccupation.trim()
+        : occupationSelect.trim();
+
+    if (occupationSelect === "Other" && !resolvedOccupation) {
+      setFormError("Please specify an occupation or choose another option.");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const response = await fetch(
+        `/api/admin/users/${encodeURIComponent(user.id)}/profile`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            full_name: trimmedName,
+            phone_country_code: trimmedPhone ? countryCode : null,
+            phone_number: trimmedPhone || null,
+            date_of_birth: dateOfBirth || null,
+            gender: gender || null,
+            occupation: resolvedOccupation || null,
+            institute: institute.trim() || null,
+          }),
+        }
+      );
+
+      const payload = (await response.json()) as {
+        error?: string;
+        warning?: string;
+      };
+      if (!response.ok) {
+        setFormError(payload.error || "Could not update student profile.");
+        return;
+      }
+
+      const message =
+        payload.warning || `Profile changes saved for ${trimmedName}.`;
+      setFormSuccess(message);
+      await onProfileSaved(message);
+    } catch {
+      setFormError("Could not reach the server to save changes.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleRemovePhoto() {
+    if (!user.avatar_url) return;
+    setFormError("");
+    setFormSuccess("");
+    setRemovingAvatar(true);
+
+    try {
+      const response = await fetch(
+        `/api/admin/users/${encodeURIComponent(user.id)}/profile`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ avatar_url: null, remove_avatar: true }),
+        }
+      );
+
+      const payload = (await response.json()) as {
+        error?: string;
+        warning?: string;
+      };
+      if (!response.ok) {
+        setFormError(payload.error || "Could not remove profile photo.");
+        return;
+      }
+
+      const message = payload.warning || "Student profile photo removed.";
+      setFormSuccess(message);
+      await onProfileSaved(message);
+    } catch {
+      setFormError("Could not reach the server to remove photo.");
+    } finally {
+      setRemovingAvatar(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/45"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dossier-drawer-title"
+      onClick={() => {
+        if (!savingProfile && !removingAvatar && !isBusy) onClose();
+      }}
+    >
+      <div
+        className="flex h-full w-full max-w-2xl flex-col overflow-hidden border-l border-[#CBD5E1] bg-[#FAF9F6]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Student Header */}
+        <header className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] bg-[#FFFFFF] px-6 py-5">
+          <div className="flex min-w-0 items-center gap-4">
+            {user.avatar_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={user.avatar_url}
+                alt={user.full_name || user.email}
+                className="h-14 w-14 shrink-0 rounded-full border border-[#CBD5E1] object-cover"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] font-serif text-lg font-semibold text-[#1B3B8C]">
+                {getInitials(user.full_name, user.email)}
+              </div>
+            )}
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id="dossier-drawer-title"
+                  className="truncate font-serif text-xl font-semibold text-[#0F172A]"
+                >
+                  {user.full_name?.trim() || "Unnamed Student"}
+                </h2>
+                <span
+                  className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                    user.role === "admin"
+                      ? "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                      : "border-[#E2E8F0] bg-[#FAF9F6] text-[#475569]"
+                  }`}
+                >
+                  {user.role}
+                </span>
+                <span
+                  className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                    user.status === "active"
+                      ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                      : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                  }`}
+                >
+                  {user.status}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-[#475569]">
+                {user.email}
+              </p>
+              <p
+                className="mt-1 font-mono text-[11px] text-[#64748B]"
+                suppressHydrationWarning
+              >
+                Joined {formatDateTime(user.created_at)} &middot; Active{" "}
+                {formatDateTime(user.last_active_at)}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close student dossier"
+            className="rounded-md p-1.5 text-[#64748B] transition-colors hover:bg-[#FAF9F6] hover:text-[#0F172A]"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </header>
+
+        {/* Scrollable Dossier Content */}
+        <div className="flex-1 space-y-6 overflow-y-auto p-6">
+          {!profileSchemaReady && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E]"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]"
+                aria-hidden="true"
+              />
+              <span>
+                Run{" "}
+                <code className="rounded bg-[#FEF3C7] px-1 py-0.5 font-mono">
+                  supabase/migrations/018_profiles_avatars_and_standard_course_names.sql
+                </code>{" "}
+                to enable editing extended student profile fields and avatars.
+              </span>
+            </div>
+          )}
+
+          {/* Section 1: Editable Profile Form */}
+          <form
+            onSubmit={handleSaveProfile}
+            className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+              <div>
+                <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
+                  Editable Student Profile
+                </h3>
+                <p className="text-xs text-[#64748B]">
+                  All changes are recorded in the admin audit log.
+                </p>
+              </div>
+              {user.avatar_url && (
+                <button
+                  type="button"
+                  disabled={removingAvatar || savingProfile || !profileSchemaReady}
+                  onClick={handleRemovePhoto}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#92400E] hover:border-[#B45309]/40 hover:bg-[#FFFBEB] disabled:opacity-50"
+                >
+                  {removingAvatar ? (
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>Remove Photo</span>
+                </button>
+              )}
+            </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3 text-xs text-[#92400E]"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]"
+                  aria-hidden="true"
+                />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            {formSuccess && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-xs text-[#166534]"
+              >
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]"
+                  aria-hidden="true"
+                />
+                <span>{formSuccess}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="admin-edit-name"
+                  className="block text-xs font-semibold text-[#0F172A] uppercase"
+                >
+                  Full Name
+                </label>
+                <input
+                  id="admin-edit-name"
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  disabled={savingProfile}
+                  className="mt-1.5 h-[42px] w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-sm text-[#0F172A] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="admin-edit-phone"
+                  className="block text-xs font-semibold text-[#0F172A] uppercase"
+                >
+                  Phone Number
+                </label>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <CountryCodeSelect
+                    id="admin-edit-country-code"
+                    value={countryCode}
+                    onChange={setCountryCode}
+                    disabled={savingProfile || !profileSchemaReady}
+                  />
+                  <input
+                    id="admin-edit-phone"
+                    type="tel"
+                    maxLength={24}
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    disabled={savingProfile || !profileSchemaReady}
+                    placeholder="Local phone number"
+                    className="h-[42px] min-w-0 flex-1 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none disabled:bg-[#F8FAFC]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="admin-edit-dob"
+                  className="block text-xs font-semibold text-[#0F172A] uppercase"
+                >
+                  Date of Birth
+                </label>
+                <input
+                  id="admin-edit-dob"
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  disabled={savingProfile || !profileSchemaReady}
+                  max={new Date().toISOString().split("T")[0]}
+                  suppressHydrationWarning
+                  className="mt-1.5 h-[42px] w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-sm text-[#0F172A] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none disabled:bg-[#F8FAFC]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="admin-edit-gender"
+                  className="block text-xs font-semibold text-[#0F172A] uppercase"
+                >
+                  Gender
+                </label>
+                <select
+                  id="admin-edit-gender"
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value)}
+                  disabled={savingProfile || !profileSchemaReady}
+                  className="mt-1.5 h-[42px] w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-sm text-[#0F172A] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none disabled:bg-[#F8FAFC]"
+                >
+                  <option value="">Not specified</option>
+                  {GENDER_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="admin-edit-occupation"
+                  className="block text-xs font-semibold text-[#0F172A] uppercase"
+                >
+                  Occupation
+                </label>
+                <select
+                  id="admin-edit-occupation"
+                  value={occupationSelect}
+                  onChange={(e) => setOccupationSelect(e.target.value)}
+                  disabled={savingProfile || !profileSchemaReady}
+                  className="mt-1.5 h-[42px] w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-sm text-[#0F172A] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none disabled:bg-[#F8FAFC]"
+                >
+                  <option value="">Not specified</option>
+                  {OCCUPATION_PRESETS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+                {occupationSelect === "Other" && (
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={customOccupation}
+                    onChange={(e) => setCustomOccupation(e.target.value)}
+                    disabled={savingProfile || !profileSchemaReady}
+                    placeholder="Custom occupation"
+                    aria-label="Custom occupation"
+                    className="mt-2 h-[40px] w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="admin-edit-institute"
+                  className="block text-xs font-semibold text-[#0F172A] uppercase"
+                >
+                  Institute / Organization
+                </label>
+                <input
+                  id="admin-edit-institute"
+                  type="text"
+                  maxLength={120}
+                  value={institute}
+                  onChange={(e) => setInstitute(e.target.value)}
+                  disabled={savingProfile || !profileSchemaReady}
+                  placeholder="School, university, or company"
+                  className="mt-1.5 h-[42px] w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none disabled:bg-[#F8FAFC]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-[#E2E8F0] pt-4">
+              <button
+                type="submit"
+                disabled={savingProfile || !profileSchemaReady}
+                className="inline-flex items-center gap-2 rounded-md bg-[#1B3B8C] px-4 py-2 text-sm font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E] disabled:opacity-55"
+              >
+                {savingProfile ? (
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{savingProfile ? "Saving..." : "Save Profile Changes"}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Section 2: Learning & Exam Dossier */}
+          <section className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5">
+            <div className="border-b border-[#E2E8F0] pb-3">
+              <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
+                Learning &amp; Exam Dossier
+              </h3>
+              <p className="text-xs text-[#64748B] tabular-nums">
+                {user.modules_completed} modules completed &middot;{" "}
+                {user.labs_passed} labs solved &middot; {user.exams_passed}{" "}
+                exams passed &middot; Avg lab score {user.average_score}%
+              </p>
+            </div>
+
+            {/* Per-Course Progress Bars */}
+            <div className="space-y-3">
+              {user.course_progress.map((cp) => {
+                const pct =
+                  cp.modules_total > 0
+                    ? Math.round((cp.modules_completed / cp.modules_total) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={cp.course_slug}
+                    className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#0F172A]">
+                      <span>{cp.course_title}</span>
+                      <span className="font-mono text-[#1B3B8C] tabular-nums">
+                        {pct}%
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                      <div
+                        className={`h-full rounded-full ${
+                          pct >= 100 ? "bg-[#15803D]" : "bg-[#1B3B8C]"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-[#475569] tabular-nums">
+                      Modules: {cp.modules_completed} / {cp.modules_total}{" "}
+                      &middot; Labs: {cp.labs_passed} / {cp.labs_total}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Exam Attempts & Verifiable Certificates */}
+            <div className="pt-2">
+              <p className="text-xs font-semibold tracking-wide text-[#475569] uppercase">
+                Exam Attempts &amp; Certificates ({examAttempts.length})
+              </p>
+              {examAttempts.length === 0 ? (
+                <p className="mt-2 text-xs text-[#64748B]">
+                  This student has not attempted any exams yet.
+                </p>
+              ) : (
+                <ul className="mt-2.5 divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0]">
+                  {examAttempts.map((attempt) => (
+                    <li
+                      key={attempt.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#0F172A]">
+                          {attempt.course_title}
+                        </p>
+                        <p
+                          className="text-[11px] text-[#64748B]"
+                          suppressHydrationWarning
+                        >
+                          {attempt.exam_slug || "Final Exam"} &middot;{" "}
+                          {formatDateTime(attempt.completed_at)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                            attempt.passed
+                              ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                              : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                          }`}
+                        >
+                          {attempt.score_percent}%{" "}
+                          {attempt.passed ? "Pass" : "Fail"}
+                        </span>
+                        {attempt.certificate_code && (
+                          <Link
+                            href={`/verify/${encodeURIComponent(attempt.certificate_code)}`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 rounded border border-[#DBEAFE] bg-[#EFF4FC] px-2 py-0.5 font-mono text-[11px] font-medium text-[#1B3B8C] hover:bg-[#DBEAFE]"
+                          >
+                            <Award className="h-3 w-3" aria-hidden="true" />
+                            <span>{attempt.certificate_code}</span>
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </Link>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          {/* Section 3: Account Controls */}
+          <section className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5">
+            <div className="border-b border-[#E2E8F0] pb-3">
+              <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
+                Account Controls
+              </h3>
+              <p className="text-xs text-[#64748B]">
+                Manage access, completion flags, progress resets, and permanent
+                account removal.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              {user.status === "active" ? (
+                <button
+                  type="button"
+                  disabled={isBusy || isSelf}
+                  onClick={() => void onAction("suspend")}
+                  title={
+                    isSelf
+                      ? "You cannot suspend your own administrator account."
+                      : "Suspend account"
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Suspend Account</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onAction("activate")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-medium text-[#15803D] hover:bg-[#DCFCE7] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Activate Account</span>
+                </button>
+              )}
+
+              {user.course_completed_at ? (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onAction("revoke_completed")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-45"
+                >
+                  <span>Revoke Complete</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onAction("mark_completed")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#BFDBFE] bg-[#EFF4FC] px-3.5 py-2 text-xs font-medium text-[#1B3B8C] hover:bg-[#DBEAFE] disabled:opacity-45"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Mark Complete</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onRequestConfirm("reset_progress")}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-45"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset Progress</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusy || isSelf}
+                onClick={() => onRequestConfirm("delete_user")}
+                title={
+                  isSelf
+                    ? "You cannot delete your own administrator account."
+                    : "Delete account permanently"
+                }
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs font-medium text-[#991B1B] hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Delete Account</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

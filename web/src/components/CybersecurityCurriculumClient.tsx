@@ -24,6 +24,7 @@ interface CybersecurityCurriculumClientProps {
   overviewCols?: 2 | 4;
   certificateDescription?: string;
   certificateLockHint?: string;
+  isSignedIn?: boolean;
 }
 
 export function CybersecurityCurriculumClient({
@@ -38,6 +39,7 @@ export function CybersecurityCurriculumClient({
   overviewCols = 4,
   certificateDescription,
   certificateLockHint,
+  isSignedIn = true,
 }: CybersecurityCurriculumClientProps) {
   const [selectedClass, setSelectedClass] = useState<number | "all">("all");
   const completedSet = useMemo(
@@ -52,7 +54,7 @@ export function CybersecurityCurriculumClient({
     `Pass all ${classMeta.length} Class Final Exams and complete at least 80% of all ${totalModulesCount} modules to unlock the Course Final Exam. Your official OrionCampus Certificate unlocks only after passing the Course Final Exam.`;
   const resolvedCertLockHint =
     certificateLockHint ??
-    "Unlocks only after you pass the Cybersecurity Mastery Course Final Exam.";
+    "Unlocks only after you pass the Cybersecurity Course Final Exam.";
 
   const classStats = useMemo(() => {
     return classMeta.map((meta) => {
@@ -288,6 +290,7 @@ export function CybersecurityCurriculumClient({
                 completedLessonIds={completedLessonIds}
                 passedLabIds={passedLabIds}
                 initialOpenPhaseTitle={openPhaseTitle}
+                isSignedIn={isSignedIn}
               />
 
               {/* Class N Final Exam Row/Card */}
