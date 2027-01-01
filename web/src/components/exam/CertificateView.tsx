@@ -224,7 +224,7 @@ export function CertificateView({
               OrionCampus Academic Board
             </p>
             <h1 className="mt-3 font-serif text-3xl font-semibold tracking-[0.06em] text-[#0F172A] uppercase sm:text-5xl">
-              Certificate of Mastery
+              Certificate of Completion
             </h1>
             <div className="mx-auto mt-5 h-px w-28 bg-[#1B3B8C]" />
           </div>

@@ -7,7 +7,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { CertificateView } from "@/components/exam/CertificateView";
 
 export const metadata: Metadata = {
-  title: "Certificate of Mastery",
+  title: "Certificate of Completion",
   description:
     "View, verify, and print your official OrionCampus Course Mastery certificates.",
 };
