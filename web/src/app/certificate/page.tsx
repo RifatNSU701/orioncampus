@@ -220,7 +220,6 @@ async function CertificateContent({
       <CertificateView
         studentName={studentName}
         courseTitle={selected.courseTitle}
-        scorePercent={selected.scorePercent}
         issuedAt={selected.issuedAt}
         certificateCode={selected.certificateCode}
       />

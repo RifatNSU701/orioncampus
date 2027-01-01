@@ -125,7 +125,10 @@ export function AdminStudentDossierDrawer({
   const [issueCertTarget, setIssueCertTarget] = useState<{
     courseId: string;
     courseTitle: string;
+    mode: "issue" | "edit";
+    existingCode?: string;
   } | null>(null);
+  const [issueCertScore, setIssueCertScore] = useState("");
   const [issueCertReason, setIssueCertReason] = useState("");
   const [issuingCert, setIssuingCert] = useState(false);
   const [formError, setFormError] = useState("");
@@ -294,6 +297,21 @@ export function AdminStudentDossierDrawer({
   async function handleIssueCertificate() {
     if (!issueCertTarget) return;
     setCourseFeedback(null);
+
+    const trimmedScore = issueCertScore.trim();
+    let scorePayload: number | undefined;
+    if (trimmedScore !== "") {
+      const parsed = Number(trimmedScore);
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+        setCourseFeedback({
+          type: "error",
+          message: "Final Score (%) must be a number between 0 and 100.",
+        });
+        return;
+      }
+      scorePayload = parsed;
+    }
+
     setIssuingCert(true);
     try {
       const response = await fetch("/api/admin/certificates/issue", {
@@ -302,6 +320,7 @@ export function AdminStudentDossierDrawer({
         body: JSON.stringify({
           user_id: user.id,
           course_id: issueCertTarget.courseId,
+          score_percent: scorePayload,
           reason: issueCertReason.trim() || undefined,
         }),
       });
@@ -315,22 +334,25 @@ export function AdminStudentDossierDrawer({
       if (!response.ok) {
         setCourseFeedback({
           type: "error",
-          message: payload.error || "Could not issue certificate.",
+          message: payload.error || "Could not save certificate details.",
         });
         return;
       }
 
       const msg =
         payload.message ||
-        `Certificate issued for ${issueCertTarget.courseTitle}.`;
+        (issueCertTarget.mode === "edit"
+          ? `Certificate score updated for ${issueCertTarget.courseTitle}.`
+          : `Certificate issued for ${issueCertTarget.courseTitle}.`);
       setCourseFeedback({ type: "success", message: msg });
       setIssueCertTarget(null);
+      setIssueCertScore("");
       setIssueCertReason("");
       await onProfileSaved(msg);
     } catch {
       setCourseFeedback({
         type: "error",
-        message: "Could not reach the server to issue certificate.",
+        message: "Could not reach the server to save certificate.",
       });
     } finally {
       setIssuingCert(false);
@@ -742,28 +764,65 @@ export function AdminStudentDossierDrawer({
             {issueCertTarget && (
               <div
                 role="dialog"
-                aria-label="Issue certificate manually"
+                aria-label={
+                  issueCertTarget.mode === "edit"
+                    ? "Edit certificate score"
+                    : "Issue certificate manually"
+                }
                 className="rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] p-4 text-xs text-[#0F172A]"
               >
                 <p className="font-semibold text-[#1B3B8C]">
-                  Issue Certificate for {issueCertTarget.courseTitle}
+                  {issueCertTarget.mode === "edit"
+                    ? `Edit Verification Score — ${issueCertTarget.existingCode ?? issueCertTarget.courseTitle}`
+                    : `Issue Certificate for ${issueCertTarget.courseTitle}`}
                 </p>
                 <p className="mt-1 text-[#475569]">
-                  Issues a publicly verifiable certificate even if the student
-                  has not sat for any exam. The issuance is tagged as{" "}
-                  <span className="font-semibold">Admin Issued</span> and logged
-                  in the audit trail.
+                  {issueCertTarget.mode === "edit"
+                    ? "Updates the score and optional note shown on the public verification portal without changing the certificate ID. Marks never appear on the certificate face itself."
+                    : "Issues a publicly verifiable certificate even if the student has not sat for any exam. The recorded score appears only on the public verification portal."}
                 </p>
-                <input
-                  type="text"
-                  maxLength={500}
-                  value={issueCertReason}
-                  onChange={(e) => setIssueCertReason(e.target.value)}
-                  disabled={issuingCert}
-                  placeholder="Optional reason (defaults to Issued directly by OrionCampus Administration)"
-                  aria-label="Certificate issuance reason"
-                  className="mt-2.5 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:outline-none"
-                />
+
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="admin-cert-score"
+                      className="block text-[10px] font-semibold tracking-wider text-[#334155] uppercase"
+                    >
+                      Final Score (%)
+                    </label>
+                    <input
+                      id="admin-cert-score"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      value={issueCertScore}
+                      onChange={(e) => setIssueCertScore(e.target.value)}
+                      disabled={issuingCert}
+                      placeholder="e.g. 85"
+                      className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="admin-cert-reason"
+                      className="block text-[10px] font-semibold tracking-wider text-[#334155] uppercase"
+                    >
+                      Issuance Reason / Note (Optional)
+                    </label>
+                    <input
+                      id="admin-cert-reason"
+                      type="text"
+                      maxLength={500}
+                      value={issueCertReason}
+                      onChange={(e) => setIssueCertReason(e.target.value)}
+                      disabled={issuingCert}
+                      placeholder="Defaults to Issued directly by OrionCampus Administration"
+                      className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -774,13 +833,20 @@ export function AdminStudentDossierDrawer({
                     {issuingCert && (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     )}
-                    <span>{issuingCert ? "Issuing..." : "Confirm & Issue"}</span>
+                    <span>
+                      {issuingCert
+                        ? "Saving..."
+                        : issueCertTarget.mode === "edit"
+                          ? "Save Score Update"
+                          : "Confirm & Issue"}
+                    </span>
                   </button>
                   <button
                     type="button"
                     disabled={issuingCert}
                     onClick={() => {
                       setIssueCertTarget(null);
+                      setIssueCertScore("");
                       setIssueCertReason("");
                     }}
                     className="rounded border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-1.5 font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
@@ -894,6 +960,11 @@ export function AdminStudentDossierDrawer({
                               <span>{cp.certificate_code}</span>
                               <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
                             </Link>
+                            {cp.certificate_score_percent !== null && (
+                              <span className="font-mono text-[10px] font-semibold text-[#0F172A] tabular-nums">
+                                {cp.certificate_score_percent}%
+                              </span>
+                            )}
                             {cp.certificate_issued_by_admin && (
                               <span className="rounded border border-[#FDE68A] bg-[#FFFBEB] px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] uppercase">
                                 Admin Issued
@@ -906,7 +977,7 @@ export function AdminStudentDossierDrawer({
                           </span>
                         )}
 
-                        {!cp.certificate_code && (
+                        {cp.certificate_code ? (
                           <button
                             type="button"
                             disabled={rowBusy || isBusy || issuingCert}
@@ -914,7 +985,39 @@ export function AdminStudentDossierDrawer({
                               setIssueCertTarget({
                                 courseId: cp.course_id,
                                 courseTitle: cp.course_title,
+                                mode: "edit",
+                                existingCode: cp.certificate_code ?? undefined,
                               });
+                              setIssueCertScore(
+                                cp.certificate_score_percent !== null
+                                  ? String(cp.certificate_score_percent)
+                                  : cp.weighted_total_score > 0
+                                    ? String(cp.weighted_total_score)
+                                    : ""
+                              );
+                              setIssueCertReason(
+                                cp.certificate_admin_reason ?? ""
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-semibold text-[#1B3B8C] hover:border-[#1B3B8C]/50 hover:bg-[#EFF4FC] disabled:opacity-50"
+                          >
+                            <span>Edit Score</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={rowBusy || isBusy || issuingCert}
+                            onClick={() => {
+                              setIssueCertTarget({
+                                courseId: cp.course_id,
+                                courseTitle: cp.course_title,
+                                mode: "issue",
+                              });
+                              setIssueCertScore(
+                                cp.weighted_total_score > 0
+                                  ? String(cp.weighted_total_score)
+                                  : ""
+                              );
                               setIssueCertReason("");
                             }}
                             className="inline-flex items-center gap-1 rounded border border-[#1B3B8C]/40 bg-[#EFF4FC] px-2.5 py-1 text-[11px] font-semibold text-[#1B3B8C] hover:border-[#1B3B8C] hover:bg-[#DBEAFE] disabled:opacity-50"

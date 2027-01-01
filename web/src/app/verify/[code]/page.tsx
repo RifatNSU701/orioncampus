@@ -87,10 +87,18 @@ async function VerifyContent({
 
   const isAdminIssued =
     payload.exam_title === "Administrative Credential Issuance";
+  const hasNumericScore =
+    typeof payload.score_percent === "number" &&
+    Number.isFinite(payload.score_percent) &&
+    payload.score_percent > 0;
   const displayScore =
-    isAdminIssued && (!payload.score_percent || payload.score_percent <= 0)
+    isAdminIssued && !hasNumericScore
       ? "Admin Issued"
       : `${payload.score_percent ?? 0}%`;
+  const scoreHeading =
+    isAdminIssued && !hasNumericScore
+      ? "Issuance Status"
+      : "Recorded Score";
 
   return (
     <div className="rounded-xl border-2 border-[#BBF7D0] bg-[#FFFFFF] p-8 sm:p-10">
@@ -110,7 +118,7 @@ async function VerifyContent({
         <p className="mt-2 text-sm text-[#475569]">
           {isAdminIssued
             ? "Awarded an official credential by OrionCampus Administration for"
-            : "Officially passed the final examination for"}
+            : "Officially completed the required curriculum and assessment standards for"}
         </p>
         <p className="mt-1 font-serif text-xl font-semibold text-[#1B3B8C]">
           {payload.course_title || "OrionCampus Flagship Course"}
@@ -131,7 +139,7 @@ async function VerifyContent({
         </div>
         <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4 text-center">
           <p className="text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
-            {isAdminIssued ? "Issuance Status" : "Exam Score"}
+            {scoreHeading}
           </p>
           <p className="mt-1 font-mono text-sm font-semibold text-[#15803D] tabular-nums">
             {displayScore}

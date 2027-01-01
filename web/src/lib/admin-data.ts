@@ -48,6 +48,7 @@ export interface AdminCourseProgress {
   weighted_total_score: number;
   weighted_passed: boolean;
   certificate_code: string | null;
+  certificate_score_percent: number | null;
   certificate_issued_by_admin: boolean;
   certificate_issued_at: string | null;
   certificate_admin_reason: string | null;
@@ -269,13 +270,22 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
           .from("modules")
           .select("id, course_id, module_number")
           .order("module_number", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, to)
     ),
     fetchAllRows<{ id: string; module_id: string }>((from, to) =>
-      supabaseAdmin.from("lessons").select("id, module_id").range(from, to)
+      supabaseAdmin
+        .from("lessons")
+        .select("id, module_id")
+        .order("id", { ascending: true })
+        .range(from, to)
     ),
     fetchAllRows<{ id: string; module_id: string }>((from, to) =>
-      supabaseAdmin.from("labs").select("id, module_id").range(from, to)
+      supabaseAdmin
+        .from("labs")
+        .select("id, module_id")
+        .order("id", { ascending: true })
+        .range(from, to)
     ),
     fetchAllRows<{ user_id: string; lesson_id: string }>((from, to) =>
       supabaseAdmin
@@ -350,7 +360,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     supabaseAdmin
       .from("certificates")
       .select(
-        "user_id, course_id, course_slug, certificate_code, issued_at, issued_by_admin, admin_issue_reason, final_weighted_score"
+        "user_id, course_id, course_slug, certificate_code, issued_at, issued_by_admin, admin_issue_reason, score_percent, final_weighted_score"
       ),
   ]);
 
@@ -681,6 +691,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     string,
     {
       certificate_code: string;
+      score_percent: number | null;
       issued_by_admin: boolean;
       issued_at: string;
       admin_issue_reason: string | null;
@@ -690,9 +701,16 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
     for (const row of certificatesRes.data) {
       if (typeof row.certificate_code === "string" && row.certificate_code.trim()) {
         const code = row.certificate_code.trim();
+        const rawScore =
+          row.final_weighted_score ?? row.score_percent ?? null;
+        const parsedScore =
+          rawScore !== null && rawScore !== undefined && Number.isFinite(Number(rawScore))
+            ? Number(rawScore)
+            : null;
         uniqueCertificates.add(code);
         certByUserCourse.set(`${row.user_id}:${row.course_id}`, {
           certificate_code: code,
+          score_percent: parsedScore,
           issued_by_admin: Boolean(row.issued_by_admin),
           issued_at: String(row.issued_at ?? ""),
           admin_issue_reason:
@@ -780,6 +798,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
         weighted_total_score: gradebook.totalWeightedScore,
         weighted_passed: gradebook.coursePassed,
         certificate_code: issuedCert?.certificate_code ?? null,
+        certificate_score_percent: issuedCert?.score_percent ?? null,
         certificate_issued_by_admin: issuedCert?.issued_by_admin ?? false,
         certificate_issued_at: issuedCert?.issued_at ?? null,
         certificate_admin_reason: issuedCert?.admin_issue_reason ?? null,
