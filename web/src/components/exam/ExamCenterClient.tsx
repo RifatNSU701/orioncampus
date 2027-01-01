@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
+  Atom,
   Award,
   BookOpen,
   CheckCircle2,
@@ -30,7 +31,7 @@ import { AssessmentLaunchButton } from "@/components/AssessmentLaunchButton";
 import { CourseEvaluationModal } from "@/components/CourseEvaluationModal";
 import { ExamStatusCard } from "@/components/exam/ExamStatusCard";
 
-type SubTabKey = "final" | "modules" | "labs";
+type SubTabKey = "final" | "modules" | "labs" | "phases" | "quizzes" | "submodules";
 
 interface ExamCenterCourseEntry {
   payload: StudentCourseGradebookPayload;
@@ -47,6 +48,7 @@ interface ExamCenterClientProps {
 function getCourseIcon(sectorSlug: string) {
   if (sectorSlug === "cybersecurity") return Shield;
   if (sectorSlug === "systems-analysis-design") return Layers;
+  if (sectorSlug === "physics") return Atom;
   return Network;
 }
 
@@ -264,6 +266,7 @@ export function ExamCenterClient({
 }: ExamCenterClientProps) {
   const router = useRouter();
   const [subTab, setSubTab] = useState<SubTabKey>(initialSubTab);
+  const [subModuleFilter, setSubModuleFilter] = useState<string>("all");
   const [evalModalOpen, setEvalModalOpen] = useState(false);
   const [evalDoneMap, setEvalDoneMap] = useState<Record<string, boolean>>({});
   const [finalRetakeMap, setFinalRetakeMap] = useState<
@@ -295,7 +298,37 @@ export function ExamCenterClient({
 
   const moduleItems = items.filter((i) => i.assessmentType === "module_exam");
   const labItems = items.filter((i) => i.assessmentType === "lab_assessment");
+  const phaseItems = items.filter((i) => i.assessmentType === "phase_exam");
+  const quizItems = items.filter((i) => i.assessmentType === "module_quiz");
+  const subModuleItems = items.filter((i) => i.assessmentType === "sub_module_exam");
   const finalItem = items.find((i) => i.assessmentType === "course_final") ?? null;
+  const isPhysicsFourTier = gradebook.gradingModel === "physics_four_tier";
+
+  const physicsModuleOptions = Array.from(
+    new Map(
+      subModuleItems
+        .filter((i) => typeof i.moduleNumber === "number" && i.moduleNumber > 0)
+        .map((i) => [
+          i.moduleNumber!,
+          i.moduleTitle ?? `Module ${i.moduleNumber}`,
+        ])
+    ).entries()
+  ).sort((a, b) => a[0] - b[0]);
+
+  const filteredSubModuleItems =
+    subModuleFilter === "all"
+      ? subModuleItems
+      : subModuleItems.filter(
+          (i) => String(i.moduleNumber ?? "") === subModuleFilter
+        );
+
+  const effectiveSubTab: SubTabKey = isPhysicsFourTier
+    ? subTab === "modules" || subTab === "labs"
+      ? "final"
+      : subTab
+    : subTab === "phases" || subTab === "quizzes" || subTab === "submodules"
+      ? "final"
+      : subTab;
 
   const evalDone =
     payload.evaluationCompleted || Boolean(evalDoneMap[course.id]);
@@ -394,8 +427,9 @@ export function ExamCenterClient({
                 {course.title}
               </h2>
               <p className="mt-1 text-xs text-[#475569]">
-                Weighted grading combines Module Exams (45%), Lab Assessments
-                (20%), and the Course Final Exam (35%).
+                {isPhysicsFourTier
+                  ? "Weighted grading combines Sub-Module Exams (15%), Module Quizzes (20%), Phase Exams (30%), and the Course Final Exam (35%)."
+                  : "Weighted grading combines Module Exams (45%), Lab Assessments (20%), and the Course Final Exam (35%)."}
               </p>
             </div>
 
@@ -437,62 +471,137 @@ export function ExamCenterClient({
             </div>
           </div>
 
-          {/* Three Component Breakdown Tiles */}
-          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
-                <span className="inline-flex items-center gap-1.5">
-                  <BookOpen className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
-                  Module Exams
-                </span>
-                <span className="font-mono text-[#64748B]">Weight 45%</span>
+          {/* Component Breakdown Tiles */}
+          {isPhysicsFourTier ? (
+            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+                    Sub-Module Exams
+                  </span>
+                  <span className="font-mono text-[#64748B]">15%</span>
+                </div>
+                <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
+                  {formatOneDecimal(gradebook.subModuleWeighted)}%{" "}
+                  <span className="text-sm font-normal text-[#64748B]">/ 15%</span>
+                </p>
+                <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                  {gradebook.subModulePassed} / {gradebook.subModuleTotal || 84} passed
+                  &middot; 20 marks &middot; 15 min
+                </p>
               </div>
-              <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
-                {formatOneDecimal(gradebook.moduleWeighted)}%{" "}
-                <span className="text-sm font-normal text-[#64748B]">/ 45%</span>
-              </p>
-              <p className="mt-1 text-xs text-[#64748B] tabular-nums">
-                {gradebook.modulePassed} / {gradebook.moduleTotal} passed
-                &middot; 25 marks &middot; 12 min each
-              </p>
-            </div>
 
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
-                <span className="inline-flex items-center gap-1.5">
-                  <FlaskConical className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
-                  Lab Assessments
-                </span>
-                <span className="font-mono text-[#64748B]">Weight 20%</span>
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ClipboardCheck className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+                    Module Quizzes
+                  </span>
+                  <span className="font-mono text-[#64748B]">20%</span>
+                </div>
+                <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
+                  {formatOneDecimal(gradebook.quizWeighted)}%{" "}
+                  <span className="text-sm font-normal text-[#64748B]">/ 20%</span>
+                </p>
+                <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                  {gradebook.quizPassed} / {gradebook.quizTotal || 21} passed
+                  &middot; 25 marks &middot; 25 min
+                </p>
               </div>
-              <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
-                {formatOneDecimal(gradebook.labWeighted)}%{" "}
-                <span className="text-sm font-normal text-[#64748B]">/ 20%</span>
-              </p>
-              <p className="mt-1 text-xs text-[#64748B] tabular-nums">
-                {gradebook.labPassed} / {gradebook.labTotal} passed &middot; 15
-                marks &middot; 15 min each
-              </p>
-            </div>
 
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
-                  Course Final Exam
-                </span>
-                <span className="font-mono text-[#64748B]">Weight 35%</span>
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+                    Phase Exams
+                  </span>
+                  <span className="font-mono text-[#64748B]">30%</span>
+                </div>
+                <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
+                  {formatOneDecimal(gradebook.phaseWeighted)}%{" "}
+                  <span className="text-sm font-normal text-[#64748B]">/ 30%</span>
+                </p>
+                <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                  {gradebook.phasePassed} / {gradebook.phaseTotal || 2} passed
+                  &middot; 50 marks &middot; 60 min
+                </p>
               </div>
-              <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
-                {formatOneDecimal(gradebook.finalWeighted)}%{" "}
-                <span className="text-sm font-normal text-[#64748B]">/ 35%</span>
-              </p>
-              <p className="mt-1 text-xs text-[#64748B]">
-                35 marks &middot; 45 min &middot; 15 MCQs + 3 Problem-Solving +
-                2 Scenario
-              </p>
+
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+                    Course Final Exam
+                  </span>
+                  <span className="font-mono text-[#64748B]">35%</span>
+                </div>
+                <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
+                  {formatOneDecimal(gradebook.finalWeighted)}%{" "}
+                  <span className="text-sm font-normal text-[#64748B]">/ 35%</span>
+                </p>
+                <p className="mt-1 text-xs text-[#64748B]">
+                  100 marks &middot; 90 min &middot; Evaluation required
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+                    Module Exams
+                  </span>
+                  <span className="font-mono text-[#64748B]">Weight 45%</span>
+                </div>
+                <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
+                  {formatOneDecimal(gradebook.moduleWeighted)}%{" "}
+                  <span className="text-sm font-normal text-[#64748B]">/ 45%</span>
+                </p>
+                <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                  {gradebook.modulePassed} / {gradebook.moduleTotal} passed
+                  &middot; 25 marks &middot; 12 min each
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <FlaskConical className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+                    Lab Assessments
+                  </span>
+                  <span className="font-mono text-[#64748B]">Weight 20%</span>
+                </div>
+                <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
+                  {formatOneDecimal(gradebook.labWeighted)}%{" "}
+                  <span className="text-sm font-normal text-[#64748B]">/ 20%</span>
+                </p>
+                <p className="mt-1 text-xs text-[#64748B] tabular-nums">
+                  {gradebook.labPassed} / {gradebook.labTotal} passed &middot; 15
+                  marks &middot; 15 min each
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#334155]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+                    Course Final Exam
+                  </span>
+                  <span className="font-mono text-[#64748B]">Weight 35%</span>
+                </div>
+                <p className="mt-2 font-serif text-2xl font-semibold text-[#0F172A] tabular-nums">
+                  {formatOneDecimal(gradebook.finalWeighted)}%{" "}
+                  <span className="text-sm font-normal text-[#64748B]">/ 35%</span>
+                </p>
+                <p className="mt-1 text-xs text-[#64748B]">
+                  35 marks &middot; 45 min &middot; 15 MCQs + 3 Problem-Solving +
+                  2 Scenario
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Overall Weighted Grade Bar */}
           <div className="mt-6 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-4 sm:p-5">
@@ -560,60 +669,123 @@ export function ExamCenterClient({
           role="tablist"
           aria-label="Assessment categories"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === "final"}
-            onClick={() => setSubTab("final")}
-            className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-              subTab === "final"
-                ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
-                : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
-            }`}
-          >
-            <Award className="h-4 w-4" aria-hidden="true" />
-            <span>Course Final Exam (35 Marks &middot; 45 Mins)</span>
-          </button>
+          {isPhysicsFourTier ? (
+            <>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveSubTab === "final"}
+                onClick={() => setSubTab("final")}
+                className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  effectiveSubTab === "final"
+                    ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
+                }`}
+              >
+                <Award className="h-4 w-4" aria-hidden="true" />
+                <span>Course Final Exam</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveSubTab === "phases"}
+                onClick={() => setSubTab("phases")}
+                className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  effectiveSubTab === "phases"
+                    ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
+                }`}
+              >
+                <Layers className="h-4 w-4" aria-hidden="true" />
+                <span>Phase Exams ({phaseItems.length || 2})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveSubTab === "quizzes"}
+                onClick={() => setSubTab("quizzes")}
+                className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  effectiveSubTab === "quizzes"
+                    ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
+                }`}
+              >
+                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Module Quizzes ({quizItems.length || 21})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveSubTab === "submodules"}
+                onClick={() => setSubTab("submodules")}
+                className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  effectiveSubTab === "submodules"
+                    ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
+                }`}
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                <span>Sub-Module Exams ({subModuleItems.length || 84})</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveSubTab === "final"}
+                onClick={() => setSubTab("final")}
+                className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  effectiveSubTab === "final"
+                    ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
+                }`}
+              >
+                <Award className="h-4 w-4" aria-hidden="true" />
+                <span>Course Final Exam (35 Marks &middot; 45 Mins)</span>
+              </button>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === "modules"}
-            onClick={() => setSubTab("modules")}
-            className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-              subTab === "modules"
-                ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
-                : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
-            }`}
-          >
-            <BookOpen className="h-4 w-4" aria-hidden="true" />
-            <span>
-              Module Exams (25 Marks &middot; 12 Mins)
-              {moduleItems.length > 0 ? ` [${moduleItems.length}]` : ""}
-            </span>
-          </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveSubTab === "modules"}
+                onClick={() => setSubTab("modules")}
+                className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  effectiveSubTab === "modules"
+                    ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
+                }`}
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  Module Exams (25 Marks &middot; 12 Mins)
+                  {moduleItems.length > 0 ? ` [${moduleItems.length}]` : ""}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === "labs"}
-            onClick={() => setSubTab("labs")}
-            className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
-              subTab === "labs"
-                ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
-                : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
-            }`}
-          >
-            <FlaskConical className="h-4 w-4" aria-hidden="true" />
-            <span>
-              Lab Assessments (15 Marks &middot; 15 Mins)
-              {labItems.length > 0 ? ` [${labItems.length}]` : ""}
-            </span>
-          </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveSubTab === "labs"}
+                onClick={() => setSubTab("labs")}
+                className={`inline-flex items-center gap-2 rounded-md border px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                  effectiveSubTab === "labs"
+                    ? "border-[#1B3B8C] bg-[#EFF4FC] text-[#1B3B8C]"
+                    : "border-[#E2E8F0] bg-[#FFFFFF] text-[#334155] hover:border-[#CBD5E1] hover:bg-[#FAF9F6]"
+                }`}
+              >
+                <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  Lab Assessments (15 Marks &middot; 15 Mins)
+                  {labItems.length > 0 ? ` [${labItems.length}]` : ""}
+                </span>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Sub-Tab 1: Course Final Exam */}
-        {subTab === "final" && (
+        {effectiveSubTab === "final" && (
           <div className="space-y-6">
             <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6 sm:p-7">
               <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
@@ -850,8 +1022,106 @@ export function ExamCenterClient({
           </div>
         )}
 
+        {/* Physics Sub-Tab: Phase Exams (2) */}
+        {effectiveSubTab === "phases" && (
+          <div className="space-y-3">
+            {phaseItems.length === 0 ? (
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#475569]">
+                No phase exams are seeded for {course.title} yet. Run{" "}
+                <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs">
+                  node scripts/seed-physics-assessments.mjs
+                </code>{" "}
+                to populate both Phase Exams (50 marks, 60 min).
+              </div>
+            ) : (
+              phaseItems.map((item) => (
+                <AssessmentRowCard
+                  key={item.id}
+                  item={item}
+                  courseTitle={course.title}
+                  kind="module"
+                  isSignedIn={isSignedIn}
+                  loginHref={loginHref}
+                />
+              ))
+            )}
+          </div>
+        )}
+
+        {/* Physics Sub-Tab: Module Quizzes (21) */}
+        {effectiveSubTab === "quizzes" && (
+          <div className="space-y-3">
+            {quizItems.length === 0 ? (
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#475569]">
+                No module quizzes are seeded for {course.title} yet. Run{" "}
+                <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs">
+                  node scripts/seed-physics-assessments.mjs
+                </code>{" "}
+                to populate all 21 Module Quizzes (25 marks, 25 min).
+              </div>
+            ) : (
+              quizItems.map((item) => (
+                <AssessmentRowCard
+                  key={item.id}
+                  item={item}
+                  courseTitle={course.title}
+                  kind="module"
+                  isSignedIn={isSignedIn}
+                  loginHref={loginHref}
+                />
+              ))
+            )}
+          </div>
+        )}
+
+        {/* Physics Sub-Tab: Sub-Module Exams (84 with Module Filter Dropdown) */}
+        {effectiveSubTab === "submodules" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] px-4 py-3">
+              <p className="text-xs font-medium text-[#334155]">
+                Showing {filteredSubModuleItems.length} of {subModuleItems.length} sub-module exams (10 Short Qs &middot; 20 Marks &middot; 15 Mins each)
+              </p>
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
+                <span>Filter by Module:</span>
+                <select
+                  value={subModuleFilter}
+                  onChange={(e) => setSubModuleFilter(e.target.value)}
+                  className="rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#1B3B8C] focus:outline-none"
+                >
+                  <option value="all">All Modules (1-21)</option>
+                  {physicsModuleOptions.map(([num, title]) => (
+                    <option key={num} value={String(num)}>
+                      M{String(num).padStart(2, "0")}: {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {filteredSubModuleItems.length === 0 ? (
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#475569]">
+                No sub-module exams are seeded for {course.title} yet. Run{" "}
+                <code className="rounded border border-[#E2E8F0] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-xs">
+                  node scripts/seed-physics-assessments.mjs
+                </code>{" "}
+                to populate all 84 Sub-Module Exams.
+              </div>
+            ) : (
+              filteredSubModuleItems.map((item) => (
+                <AssessmentRowCard
+                  key={item.id}
+                  item={item}
+                  courseTitle={course.title}
+                  kind="module"
+                  isSignedIn={isSignedIn}
+                  loginHref={loginHref}
+                />
+              ))
+            )}
+          </div>
+        )}
+
         {/* Sub-Tab 2: Module Exams */}
-        {subTab === "modules" && (
+        {effectiveSubTab === "modules" && (
           <div className="space-y-3">
             {moduleItems.length === 0 ? (
               <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#475569]">
@@ -873,7 +1143,7 @@ export function ExamCenterClient({
         )}
 
         {/* Sub-Tab 3: Lab Assessments */}
-        {subTab === "labs" && (
+        {effectiveSubTab === "labs" && (
           <div className="space-y-3">
             {labItems.length === 0 ? (
               <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-8 text-center text-sm text-[#475569]">

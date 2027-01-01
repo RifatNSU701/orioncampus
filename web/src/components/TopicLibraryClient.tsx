@@ -65,6 +65,9 @@ function sectorBadgeClasses(sectorSlug: string): string {
   if (sectorSlug === "systems-analysis-design") {
     return "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]";
   }
+  if (sectorSlug === "physics") {
+    return "border-[#CBD5E1] bg-[#FAF9F6] text-[#0F172A]";
+  }
   return "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]";
 }
 
@@ -102,6 +105,7 @@ export function TopicLibraryClient({
     const hasIsad = availableSectors.some(
       (s) => s.slug === "systems-analysis-design"
     );
+    const hasPhysics = availableSectors.some((s) => s.slug === "physics");
     const list = [...availableSectors];
     if (!hasNet) {
       list.unshift({ slug: "networking", name: "Networking", count: 0 });
@@ -113,6 +117,13 @@ export function TopicLibraryClient({
       list.push({
         slug: "systems-analysis-design",
         name: "Systems Analysis & Design",
+        count: 0,
+      });
+    }
+    if (!hasPhysics) {
+      list.push({
+        slug: "physics",
+        name: "Physics",
         count: 0,
       });
     }

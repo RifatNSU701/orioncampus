@@ -9,6 +9,8 @@ import {
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
+  PHYSICS_SECTOR_SLUG,
   type ClassMilestoneMeta,
 } from "@/lib/course-constants";
 
@@ -19,6 +21,8 @@ export {
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
+  PHYSICS_SECTOR_SLUG,
   type ClassMilestoneMeta,
 };
 
@@ -133,6 +137,13 @@ export function resolveCourseSlugFromTrack(track?: string | null): string {
   ) {
     return ISAD_COURSE_SLUG;
   }
+  if (
+    normalized === PHYSICS_SECTOR_SLUG ||
+    normalized === "elementary-physics" ||
+    normalized === PHYSICS_COURSE_SLUG
+  ) {
+    return PHYSICS_COURSE_SLUG;
+  }
   return NETWORKING_COURSE_SLUG;
 }
 
@@ -140,6 +151,7 @@ function getCourseShortLabel(slug: string, sectorTitle?: string): string {
   if (slug === NETWORKING_COURSE_SLUG) return "Networking";
   if (slug === CYBERSECURITY_COURSE_SLUG) return "Cybersecurity";
   if (slug === ISAD_COURSE_SLUG) return "Systems Analysis & Design";
+  if (slug === PHYSICS_COURSE_SLUG) return "Physics";
   return sectorTitle || slug;
 }
 
@@ -243,7 +255,9 @@ export async function fetchCourseHubData(
           ? "The Cybersecurity course has not been seeded yet. Run supabase/migrations/007_cybersecurity_foundation_and_roadmap.sql in your Supabase SQL editor."
           : courseSlug === ISAD_COURSE_SLUG
             ? "The Systems Analysis & Design course has not been seeded yet. Run supabase/migrations/014_isad_course_roadmap_and_exams.sql in your Supabase SQL editor."
-            : "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.";
+            : courseSlug === PHYSICS_COURSE_SLUG
+              ? "Elementary Physics has not been seeded yet. Run supabase/migrations/021_elementary_physics_schema_and_skeleton.sql in your Supabase SQL editor."
+              : "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.";
       return {
         configured: true,
         error: migrationHint,

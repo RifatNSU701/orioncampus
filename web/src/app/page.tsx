@@ -24,6 +24,8 @@ import {
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
+  PHYSICS_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import { CourseCard, type CourseCardProps } from "@/components/CourseCard";
 import { HeroPrimaryCta } from "@/components/HeroPrimaryCta";
@@ -66,6 +68,15 @@ const DEFAULT_INDEX_COURSES: LiveIndexCourse[] = [
     examsLabel: "2 Class + 1 Final",
     href: `/courses/${ISAD_COURSE_SLUG}`,
   },
+  {
+    slug: PHYSICS_COURSE_SLUG,
+    sectorSlug: PHYSICS_SECTOR_SLUG,
+    title: "Elementary Physics",
+    modulesCount: 21,
+    labsCount: 21,
+    examsLabel: "4-Tier + 1 Final",
+    href: `/courses/${PHYSICS_COURSE_SLUG}`,
+  },
 ];
 
 async function fetchLiveIndexCourses(): Promise<LiveIndexCourse[]> {
@@ -96,6 +107,7 @@ async function fetchLiveIndexCourses(): Promise<LiveIndexCourse[]> {
       NETWORKING_COURSE_SLUG,
       CYBERSECURITY_COURSE_SLUG,
       ISAD_COURSE_SLUG,
+      PHYSICS_COURSE_SLUG,
     ];
 
     const moduleCourseMap = new Map<string, string>();
@@ -136,7 +148,9 @@ async function fetchLiveIndexCourses(): Promise<LiveIndexCourse[]> {
           ? "cybersecurity"
           : row.slug === ISAD_COURSE_SLUG
             ? ISAD_SECTOR_SLUG
-            : "networking";
+            : row.slug === PHYSICS_COURSE_SLUG
+              ? PHYSICS_SECTOR_SLUG
+              : "networking";
 
       return {
         slug: row.slug,
@@ -192,7 +206,9 @@ function CurriculumIndexCardContent({
               ? Shield
               : course.sectorSlug === ISAD_SECTOR_SLUG
                 ? Layers
-                : Network;
+                : course.sectorSlug === PHYSICS_SECTOR_SLUG
+                  ? Atom
+                  : Network;
           return (
             <li key={course.slug}>
               <Link
@@ -242,10 +258,10 @@ async function LiveCurriculumIndexCard() {
 }
 
 const platformMetrics = [
-  { value: "3", label: "Academic Disciplines" },
-  { value: "112", label: "Structured Modules" },
+  { value: "4", label: "Academic Disciplines" },
+  { value: "133", label: "Structured Modules" },
   { value: "112", label: "Applied Labs" },
-  { value: "24", label: "Animated Diagrams" },
+  { value: "45", label: "Interactive Visuals" },
   { value: "Verifiable", label: "Credentials" },
 ];
 
@@ -292,6 +308,21 @@ const academicPrograms: CourseCardProps[] = [
     modulesCount: 25,
     labsCount: 25,
     examsLabel: "2 Class + 1 Final Assessment · Verifiable Credential",
+    hasCertificate: true,
+    ctaLabel: "View Program",
+  },
+  {
+    slug: PHYSICS_COURSE_SLUG,
+    sectorSlug: PHYSICS_SECTOR_SLUG,
+    title: getStandardCourseTitle(PHYSICS_COURSE_SLUG),
+    description:
+      "Build rigorous intuition across mechanics, matter, waves, gases, thermodynamics, electromagnetism, optics, modern physics, electronics, and astrophysics with 21 interactive visual labs.",
+    href: `/courses/${PHYSICS_COURSE_SLUG}`,
+    tags: ["Mechanics & Waves", "Thermo & EM", "Optics & Quantum", "Astrophysics"],
+    classesLabel: "2 Phases · 84 Sub-Modules",
+    modulesCount: 21,
+    labsCount: 21,
+    examsLabel: "4-Tier Assessments · Verifiable Credential",
     hasCertificate: true,
     ctaLabel: "View Program",
   },

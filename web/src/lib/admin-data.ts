@@ -5,6 +5,7 @@ import {
   getStandardCourseTitle,
   ISAD_COURSE_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
 } from "@/lib/course-constants";
 import {
   calculateCourseGradebook,
@@ -44,9 +45,13 @@ export interface AdminCourseProgress {
   evaluation_submitted_at: string | null;
   weighted_module_score: number;
   weighted_lab_score: number;
+  weighted_sub_module_score?: number;
+  weighted_quiz_score?: number;
+  weighted_phase_score?: number;
   weighted_final_score: number;
   weighted_total_score: number;
   weighted_passed: boolean;
+  grading_model?: "standard_three_tier" | "physics_four_tier";
   certificate_code: string | null;
   certificate_score_percent: number | null;
   certificate_issued_by_admin: boolean;
@@ -166,6 +171,7 @@ const CANONICAL_COURSE_ORDER = [
   NETWORKING_COURSE_SLUG,
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
 ];
 
 /**
@@ -774,7 +780,10 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
         course.id,
         defsByCourse.get(course.id) ?? [],
         sessionsByUserCourse.get(evalKey) ?? [],
-        retakesByUserCourse.get(evalKey) ?? []
+        retakesByUserCourse.get(evalKey) ?? [],
+        course.slug === PHYSICS_COURSE_SLUG
+          ? { model: "physics_four_tier" }
+          : null
       );
       const issuedCert = certByUserCourse.get(evalKey) ?? null;
 
@@ -792,8 +801,12 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardPayload> 
         exams_passed: examAgg?.passedByCourse.get(course.id) ?? 0,
         evaluation_completed: Boolean(evalSubmittedAt),
         evaluation_submitted_at: evalSubmittedAt,
+        grading_model: gradebook.gradingModel,
         weighted_module_score: gradebook.moduleExams.weightedScore,
         weighted_lab_score: gradebook.labAssessments.weightedScore,
+        weighted_sub_module_score: gradebook.subModuleExams?.weightedScore ?? 0,
+        weighted_quiz_score: gradebook.moduleQuizzes?.weightedScore ?? 0,
+        weighted_phase_score: gradebook.phaseExams?.weightedScore ?? 0,
         weighted_final_score: gradebook.courseFinal.weightedScore,
         weighted_total_score: gradebook.totalWeightedScore,
         weighted_passed: gradebook.coursePassed,

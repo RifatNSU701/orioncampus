@@ -262,7 +262,9 @@ export function InterviewPrepClient() {
       ? "Search keywords: Sysmon, XSS, SSRF, Kerberos, SBOM, MCP..."
       : sector === "systems-analysis-design"
         ? "Search keywords: CPM, PERT, EVM, DFD, Use Case, Composition, Risk..."
-        : "Search keywords: OSPF, ARP, PPPoE, ACL, DNS...";
+        : sector === "physics"
+          ? "Search keywords: Vernier, Carnot, Kirchhoff, Lorentz, Photoelectric, Hubble..."
+          : "Search keywords: OSPF, ARP, PPPoE, ACL, DNS...";
 
   return (
     <div className="space-y-6">
@@ -282,6 +284,7 @@ export function InterviewPrepClient() {
               "networking",
               "cybersecurity",
               "systems-analysis-design",
+              "physics",
             ] as InterviewSector[]
           ).map(
             (secKey) => {

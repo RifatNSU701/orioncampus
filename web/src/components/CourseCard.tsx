@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   ISAD_SECTOR_SLUG,
+  PHYSICS_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import { BrandLogo } from "@/components/BrandLogo";
 
@@ -441,12 +442,73 @@ function IsadCoverArt() {
   );
 }
 
+function PhysicsCoverArt() {
+  return (
+    <svg
+      viewBox="0 0 640 360"
+      role="img"
+      aria-label="Elementary Physics orbital, wave, and optics illustration"
+      className="h-full w-full"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect width="640" height="360" fill="#FAF9F6" />
+      <rect
+        x="44"
+        y="46"
+        width="552"
+        height="268"
+        rx="14"
+        fill="#FFFFFF"
+        stroke="#E2E8F0"
+        strokeWidth="1.5"
+      />
+      <rect x="44" y="46" width="552" height="40" rx="14" fill="#EFF4FC" />
+      <rect x="44" y="72" width="552" height="14" fill="#EFF4FC" />
+      <line x1="44" y1="86" x2="596" y2="86" stroke="#DBEAFE" strokeWidth="1.5" />
+
+      <circle cx="68" cy="66" r="4.5" fill="#1B3B8C" />
+      <rect x="82" y="61" width="108" height="10" rx="5" fill="#1B3B8C" opacity="0.2" />
+      <rect x="468" y="58" width="104" height="16" rx="8" fill="#F0FDF4" stroke="#BBF7D0" />
+      <text x="520" y="69" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700" fill="#15803D">
+        21 VISUAL LABS
+      </text>
+
+      {/* Orbital ellipses */}
+      <g transform="translate(215, 194)">
+        <ellipse rx="84" ry="30" fill="none" stroke="#1B3B8C" strokeWidth="2" transform="rotate(-24)" />
+        <ellipse rx="84" ry="30" fill="none" stroke="#B45309" strokeWidth="1.8" strokeDasharray="5 4" transform="rotate(34)" />
+        <circle r="14" fill="#1B3B8C" />
+        <circle cx="64" cy="-36" r="6" fill="#15803D" />
+        <circle cx="-58" cy="-26" r="5" fill="#B45309" />
+      </g>
+
+      {/* Sine wave & prism accent */}
+      <path
+        d="M 342 184 Q 372 132 402 184 T 462 184 T 522 184 T 572 184"
+        fill="none"
+        stroke="#1B3B8C"
+        strokeWidth="2.8"
+      />
+      <line x1="342" y1="184" x2="572" y2="184" stroke="#CBD5E1" strokeDasharray="4 4" />
+      <text x="342" y="250" fontSize="10" fontFamily="monospace" fill="#475569">
+        F = m a &middot; E = h f &middot; P V = n R T
+      </text>
+      <text x="68" y="296" fontSize="10" fontFamily="monospace" fill="#64748B">
+        MECHANICS &middot; WAVES &middot; THERMO &middot; EM &middot; OPTICS &middot; QUANTUM
+      </text>
+    </svg>
+  );
+}
+
 function DisciplineCover({ sectorSlug }: { sectorSlug: string }) {
   if (sectorSlug === "cybersecurity") {
     return <CybersecurityCoverArt />;
   }
   if (sectorSlug === ISAD_SECTOR_SLUG) {
     return <IsadCoverArt />;
+  }
+  if (sectorSlug === PHYSICS_SECTOR_SLUG) {
+    return <PhysicsCoverArt />;
   }
   return <NetworkingCoverArt />;
 }

@@ -941,10 +941,25 @@ export function AdminStudentDossierDrawer({
                           </span>
                         </span>
                         <span className="font-mono text-[10px] text-[#64748B]">
-                          Modules {cp.weighted_module_score.toFixed(1)}%/45%
-                          &middot; Labs {cp.weighted_lab_score.toFixed(1)}%/20%
-                          &middot; Final {cp.weighted_final_score.toFixed(1)}
-                          %/35%
+                          {cp.grading_model === "physics_four_tier" ? (
+                            <>
+                              Sub-Modules{" "}
+                              {(cp.weighted_sub_module_score ?? 0).toFixed(1)}
+                              %/15% &middot; Quizzes{" "}
+                              {(cp.weighted_quiz_score ?? 0).toFixed(1)}%/20%
+                              &middot; Phases{" "}
+                              {(cp.weighted_phase_score ?? 0).toFixed(1)}%/30%
+                              &middot; Final {cp.weighted_final_score.toFixed(1)}
+                              %/35%
+                            </>
+                          ) : (
+                            <>
+                              Modules {cp.weighted_module_score.toFixed(1)}%/45%
+                              &middot; Labs {cp.weighted_lab_score.toFixed(1)}
+                              %/20% &middot; Final{" "}
+                              {cp.weighted_final_score.toFixed(1)}%/35%
+                            </>
+                          )}
                         </span>
                       </div>
 

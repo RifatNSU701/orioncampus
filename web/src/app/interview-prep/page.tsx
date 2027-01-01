@@ -4,7 +4,7 @@ import { InterviewPrepClient } from "@/components/interview/InterviewPrepClient"
 export const metadata: Metadata = {
   title: "Interview Prep",
   description:
-    "110 plain-English Networking, Cybersecurity, and Systems Analysis & Design interview questions with timed 5-question mock interviews across 11 roles.",
+    "150 plain-English Networking, Cybersecurity, Systems Analysis & Design, and Elementary Physics interview and concept-prep Q&As across 14 tracks.",
 };
 
 export default function InterviewPrepPage() {

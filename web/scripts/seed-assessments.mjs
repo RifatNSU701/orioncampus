@@ -875,7 +875,8 @@ async function main() {
       supabase
         .from("courses")
         .select("id, slug, title")
-        .eq("is_published", true),
+        .eq("is_published", true)
+        .in("slug", [NETWORKING_SLUG, CYBERSECURITY_SLUG, ISAD_SLUG]),
       supabase
         .from("modules")
         .select("id, course_id, module_number, title, summary")

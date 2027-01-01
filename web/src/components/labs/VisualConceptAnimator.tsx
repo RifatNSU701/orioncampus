@@ -12,8 +12,13 @@ import {
   ANIMATION_META,
   CYBER_ANIMATION_KEYS,
   ISAD_ANIMATION_KEYS,
+  isPhysicsPhase1AnimationKey,
+  isPhysicsPhase2AnimationKey,
   type AnimationKey,
+  type PhysicsAnimationKey,
 } from "@/lib/animation-map";
+import { PhysicsVisualizersPhase1 } from "@/components/PhysicsVisualizersPhase1";
+import { PhysicsVisualizersPhase2 } from "@/components/PhysicsVisualizersPhase2";
 import {
   CYBER_STEPS_BY_KEY,
   renderCyberScene,
@@ -40,7 +45,9 @@ const SPEED_OPTIONS: Array<{ label: string; value: number }> = [
   { label: "1.5x", value: 1.5 },
 ];
 
-const STEPS_BY_KEY: Record<AnimationKey, AnimationStep[]> = {
+type StepBasedAnimationKey = Exclude<AnimationKey, PhysicsAnimationKey>;
+
+const STEPS_BY_KEY: Record<StepBasedAnimationKey, AnimationStep[]> = {
   ...CYBER_STEPS_BY_KEY,
   ...ISAD_STEPS_BY_KEY,
   packet_flow: [
@@ -1093,6 +1100,21 @@ function renderMikrotikCloud(step: number) {
 export function VisualConceptAnimator({
   animationKey,
 }: VisualConceptAnimatorProps) {
+  if (isPhysicsPhase1AnimationKey(animationKey)) {
+    return <PhysicsVisualizersPhase1 animationKey={animationKey} />;
+  }
+  if (isPhysicsPhase2AnimationKey(animationKey)) {
+    return <PhysicsVisualizersPhase2 animationKey={animationKey} />;
+  }
+
+  return <StepConceptAnimator animationKey={animationKey} />;
+}
+
+function StepConceptAnimator({
+  animationKey,
+}: {
+  animationKey: StepBasedAnimationKey;
+}) {
   const steps = STEPS_BY_KEY[animationKey];
   const meta = ANIMATION_META[animationKey];
 

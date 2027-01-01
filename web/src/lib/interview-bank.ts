@@ -1,10 +1,12 @@
 import { CYBER_INTERVIEW_BANK } from "./interview-bank-cyber";
 import { ISAD_INTERVIEW_BANK } from "./interview-bank-isad";
+import { PHYSICS_INTERVIEW_BANK } from "./interview-bank-physics";
 
 export type InterviewSector =
   | "networking"
   | "cybersecurity"
-  | "systems-analysis-design";
+  | "systems-analysis-design"
+  | "physics";
 
 export type NetworkingInterviewRole =
   | "junior-network-engineer"
@@ -23,10 +25,16 @@ export type IsadInterviewRole =
   | "uml-solutions-architect"
   | "it-project-risk-manager";
 
+export type PhysicsInterviewRole =
+  | "physics-mechanics-waves"
+  | "physics-thermo-em"
+  | "physics-optics-modern-electronics";
+
 export type InterviewRole =
   | NetworkingInterviewRole
   | CybersecurityInterviewRole
-  | IsadInterviewRole;
+  | IsadInterviewRole
+  | PhysicsInterviewRole;
 
 export type InterviewDifficulty = "Foundational" | "Intermediate" | "Scenario";
 
@@ -64,6 +72,12 @@ export const INTERVIEW_SECTOR_META: Record<
     shortLabel: "ISAD",
     description:
       "30 plain-English questions for Systems/Business Analyst, UML Solutions Architect, and IT Project & Risk Manager roles.",
+  },
+  physics: {
+    label: "Elementary Physics",
+    shortLabel: "Physics",
+    description:
+      "40 conceptual and problem-solving Q&As across Classical Mechanics & Waves, Thermodynamics & EM, and Optics, Modern Physics & Electronics.",
   },
 };
 
@@ -153,6 +167,27 @@ export const INTERVIEW_ROLE_META: Record<
     description:
       "WBS scoping, CPM critical path, PERT variance, EVM SPI/CPI/EAC forecasting, risk handling, and analyst ethics.",
   },
+  "physics-mechanics-waves": {
+    sector: "physics",
+    label: "Classical Mechanics & Waves",
+    shortLabel: "Mechanics & Waves",
+    description:
+      "Vectors, projectiles, road banking, energy & pumps, satellites, fluids, SHM, beats, and kinetic gas theory.",
+  },
+  "physics-thermo-em": {
+    sector: "physics",
+    label: "Thermodynamics & Electromagnetism",
+    shortLabel: "Thermo & EM",
+    description:
+      "Carnot efficiency, entropy, Gauss's law, capacitors, Kirchhoff bridges, Lorentz force, Faraday/Lenz, and AC RLC circuits.",
+  },
+  "physics-optics-modern-electronics": {
+    sector: "physics",
+    label: "Optics, Modern Physics & Electronics",
+    shortLabel: "Optics & Modern",
+    description:
+      "TIR, prisms, lenses, interference, polarization, relativity, photoelectric effect, Bohr/nuclear decay, diodes, logic gates, and Hubble expansion.",
+  },
 };
 
 export const INTERVIEW_ROLES_BY_SECTOR: Record<
@@ -175,6 +210,11 @@ export const INTERVIEW_ROLES_BY_SECTOR: Record<
     "systems-analyst",
     "uml-solutions-architect",
     "it-project-risk-manager",
+  ],
+  physics: [
+    "physics-mechanics-waves",
+    "physics-thermo-em",
+    "physics-optics-modern-electronics",
   ],
 };
 
@@ -768,5 +808,9 @@ export const INTERVIEW_BANK: InterviewQuestion[] = [
   ...ISAD_INTERVIEW_BANK.map((q) => ({
     ...q,
     sector: "systems-analysis-design" as const,
+  })),
+  ...PHYSICS_INTERVIEW_BANK.map((q) => ({
+    ...q,
+    sector: "physics" as const,
   })),
 ];

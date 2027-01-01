@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
+  Atom,
   Award,
   BookOpen,
   Briefcase,
@@ -30,6 +31,8 @@ import {
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
+  PHYSICS_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import {
   getAllCourseExamsWithEligibility,
@@ -128,18 +131,21 @@ function formatShortDate(iso: string | null): string {
 function getCourseIcon(slug: string) {
   if (slug === CYBERSECURITY_COURSE_SLUG) return Shield;
   if (slug === ISAD_COURSE_SLUG) return Layers;
+  if (slug === PHYSICS_COURSE_SLUG) return Atom;
   return Network;
 }
 
 function getCourseHref(slug: string): string {
   if (slug === CYBERSECURITY_COURSE_SLUG) return "/course?track=cybersecurity";
   if (slug === ISAD_COURSE_SLUG) return `/course?track=${ISAD_SECTOR_SLUG}`;
+  if (slug === PHYSICS_COURSE_SLUG) return `/courses/${PHYSICS_COURSE_SLUG}`;
   return "/course";
 }
 
 function getExamTrackSlug(slug: string): string {
   if (slug === CYBERSECURITY_COURSE_SLUG) return "cybersecurity";
   if (slug === ISAD_COURSE_SLUG) return ISAD_SECTOR_SLUG;
+  if (slug === PHYSICS_COURSE_SLUG) return PHYSICS_SECTOR_SLUG;
   return "networking";
 }
 
@@ -854,19 +860,44 @@ async function DashboardContent() {
                           />
                         </div>
                         <p className="mt-2 font-mono text-[10px] text-[#475569] tabular-nums">
-                          Modules{" "}
-                          {course.weightedGradebook.gradebook.moduleWeighted.toFixed(
-                            1
+                          {course.weightedGradebook.gradebook.gradingModel ===
+                          "physics_four_tier" ? (
+                            <>
+                              Sub-Modules{" "}
+                              {course.weightedGradebook.gradebook.subModuleWeighted.toFixed(
+                                1
+                              )}
+                              %/15% &middot; Quizzes{" "}
+                              {course.weightedGradebook.gradebook.quizWeighted.toFixed(
+                                1
+                              )}
+                              %/20% &middot; Phases{" "}
+                              {course.weightedGradebook.gradebook.phaseWeighted.toFixed(
+                                1
+                              )}
+                              %/30% &middot; Final{" "}
+                              {course.weightedGradebook.gradebook.finalWeighted.toFixed(
+                                1
+                              )}
+                              %/35%
+                            </>
+                          ) : (
+                            <>
+                              Modules{" "}
+                              {course.weightedGradebook.gradebook.moduleWeighted.toFixed(
+                                1
+                              )}
+                              %/45% &middot; Labs{" "}
+                              {course.weightedGradebook.gradebook.labWeighted.toFixed(
+                                1
+                              )}
+                              %/20% &middot; Final{" "}
+                              {course.weightedGradebook.gradebook.finalWeighted.toFixed(
+                                1
+                              )}
+                              %/35%
+                            </>
                           )}
-                          %/45% &middot; Labs{" "}
-                          {course.weightedGradebook.gradebook.labWeighted.toFixed(
-                            1
-                          )}
-                          %/20% &middot; Final{" "}
-                          {course.weightedGradebook.gradebook.finalWeighted.toFixed(
-                            1
-                          )}
-                          %/35%
                         </p>
                       </div>
                     )}

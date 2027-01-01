@@ -17,10 +17,18 @@ import {
 } from "lucide-react";
 import type { CourseGradebook } from "@/lib/gradebook";
 
-type QuestionSection = "mcq" | "problem_solving" | "scenario";
+type QuestionSection =
+  | "mcq"
+  | "true_false"
+  | "short_question"
+  | "math_problem"
+  | "broad_question"
+  | "problem_solving"
+  | "scenario";
 
 interface SanitizedQuestion {
   id: string;
+  kind?: QuestionSection;
   type: QuestionSection;
   section: QuestionSection;
   prompt: string;
@@ -35,7 +43,13 @@ interface AssessmentMeta {
   course_id: string;
   slug: string;
   title: string;
-  assessment_type: "module_exam" | "lab_assessment" | "course_final";
+  assessment_type:
+    | "module_exam"
+    | "lab_assessment"
+    | "course_final"
+    | "sub_module_exam"
+    | "module_quiz"
+    | "phase_exam";
   max_marks: number;
   passing_percentage: number;
   duration_minutes: number;
@@ -85,9 +99,38 @@ function formatTimer(seconds: number): string {
 }
 
 function getTypeLabel(type: AssessmentMeta["assessment_type"]): string {
-  if (type === "module_exam") return "Module Exam";
-  if (type === "lab_assessment") return "Lab Assessment";
-  return "Course Final Exam";
+  switch (type) {
+    case "sub_module_exam":
+      return "Sub-Module Exam";
+    case "module_quiz":
+      return "Module Quiz";
+    case "phase_exam":
+      return "Phase Exam";
+    case "module_exam":
+      return "Module Exam";
+    case "lab_assessment":
+      return "Lab Assessment";
+    default:
+      return "Course Final Exam";
+  }
+}
+
+function splitMathAnswer(raw: string): { work: string; finalValue: string } {
+  const marker = "\nFinal Answer:";
+  const idx = raw.lastIndexOf(marker);
+  if (idx === -1) {
+    return { work: raw, finalValue: "" };
+  }
+  return {
+    work: raw.slice(0, idx),
+    finalValue: raw.slice(idx + marker.length).trim(),
+  };
+}
+
+function combineMathAnswer(work: string, finalValue: string): string {
+  const cleanFinal = finalValue.trim();
+  if (!cleanFinal) return work;
+  return `${work}\nFinal Answer: ${cleanFinal}`;
 }
 
 function exitFullscreenSafely() {
@@ -591,32 +634,38 @@ export function IsolatedExamRunner({
       indices: number[];
     }> = [];
 
-    const order: Array<{ key: QuestionSection; labelPrefix: string }> = [
-      { key: "mcq", labelPrefix: "Part 1: Multiple Choice" },
-      { key: "problem_solving", labelPrefix: "Part 2: Problem Solving" },
-      { key: "scenario", labelPrefix: "Part 3: Scenario Analysis" },
+    const order: Array<{ key: QuestionSection; baseLabel: string }> = [
+      { key: "mcq", baseLabel: "MCQs" },
+      { key: "true_false", baseLabel: "True / False" },
+      { key: "short_question", baseLabel: "Short Questions" },
+      { key: "math_problem", baseLabel: "Math Problems" },
+      { key: "problem_solving", baseLabel: "Problem Solving" },
+      { key: "broad_question", baseLabel: "Broad Questions" },
+      { key: "scenario", baseLabel: "Scenarios" },
     ];
 
+    let partNum = 1;
     for (const def of order) {
       const indices: number[] = [];
       let marksTotal = 0;
       questions.forEach((q, idx) => {
-        if (q.section === def.key) {
+        if ((q.section ?? q.kind ?? q.type) === def.key) {
           indices.push(idx);
           marksTotal += q.marks;
         }
       });
       if (indices.length > 0) {
         const singleSection =
-          questions.every((q) => q.section === def.key) && def.key === "mcq";
+          questions.every((q) => (q.section ?? q.kind ?? q.type) === def.key);
         groups.push({
           key: def.key,
           label: singleSection
-            ? `Questions (${marksTotal} pts)`
-            : `${def.labelPrefix} (${marksTotal} pts)`,
+            ? `${def.baseLabel} (${marksTotal} pts)`
+            : `Part ${partNum}: ${def.baseLabel} (${marksTotal} pts)`,
           marksTotal,
           indices,
         });
+        partNum += 1;
       }
     }
 
@@ -795,12 +844,16 @@ export function IsolatedExamRunner({
 
               {/* Section Totals */}
               {result.gradingBreakdown?.sections && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {(
                     [
-                      { key: "mcq", label: "Multiple Choice" },
+                      { key: "mcq", label: "MCQs" },
+                      { key: "true_false", label: "True / False" },
+                      { key: "short_question", label: "Short Questions" },
+                      { key: "math_problem", label: "Math Problems" },
                       { key: "problem_solving", label: "Problem Solving" },
-                      { key: "scenario", label: "Scenario Analysis" },
+                      { key: "broad_question", label: "Broad Questions" },
+                      { key: "scenario", label: "Scenarios" },
                     ] as Array<{ key: QuestionSection; label: string }>
                   )
                     .filter(
@@ -845,29 +898,58 @@ export function IsolatedExamRunner({
                     </p>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-                    <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-                      <p className="text-[#64748B]">Module Exams (45%)</p>
-                      <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
-                        {result.gradebook.moduleExams.weightedScore.toFixed(2)}{" "}
-                        / 45
-                      </p>
+                  {result.gradebook.gradingModel === "physics_four_tier" ? (
+                    <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                        <p className="text-[#64748B]">Sub-Modules (15%)</p>
+                        <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
+                          {(result.gradebook.subModuleExams?.weightedScore ?? 0).toFixed(2)} / 15
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                        <p className="text-[#64748B]">Quizzes (20%)</p>
+                        <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
+                          {(result.gradebook.moduleQuizzes?.weightedScore ?? 0).toFixed(2)} / 20
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                        <p className="text-[#64748B]">Phase Exams (30%)</p>
+                        <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
+                          {(result.gradebook.phaseExams?.weightedScore ?? 0).toFixed(2)} / 30
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                        <p className="text-[#64748B]">Course Final (35%)</p>
+                        <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
+                          {result.gradebook.courseFinal.weightedScore.toFixed(2)} / 35
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-                      <p className="text-[#64748B]">Lab Assessments (20%)</p>
-                      <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
-                        {result.gradebook.labAssessments.weightedScore.toFixed(2)}{" "}
-                        / 20
-                      </p>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                        <p className="text-[#64748B]">Module Exams (45%)</p>
+                        <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
+                          {result.gradebook.moduleExams.weightedScore.toFixed(2)}{" "}
+                          / 45
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                        <p className="text-[#64748B]">Lab Assessments (20%)</p>
+                        <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
+                          {result.gradebook.labAssessments.weightedScore.toFixed(2)}{" "}
+                          / 20
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                        <p className="text-[#64748B]">Course Final (35%)</p>
+                        <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
+                          {result.gradebook.courseFinal.weightedScore.toFixed(2)}{" "}
+                          / 35
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-3">
-                      <p className="text-[#64748B]">Course Final (35%)</p>
-                      <p className="mt-1 font-mono font-semibold text-[#0F172A] tabular-nums">
-                        {result.gradebook.courseFinal.weightedScore.toFixed(2)}{" "}
-                        / 35
-                      </p>
-                    </div>
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -1231,8 +1313,103 @@ export function IsolatedExamRunner({
                         </div>
                       )}
 
-                    {/* Problem-Solving / Scenario Text Input (paste blocked globally) */}
-                    {(currentQuestion.type === "problem_solving" ||
+                    {/* True / False Options */}
+                    {currentQuestion.type === "true_false" && (
+                      <div className="mt-6 grid grid-cols-1 gap-3 select-none sm:grid-cols-2">
+                        {[
+                          { label: "True", idx: 0 },
+                          { label: "False", idx: 1 },
+                        ].map((opt) => {
+                          const selected =
+                            answers[currentQuestion.id] === opt.idx ||
+                            String(answers[currentQuestion.id] ?? "").toLowerCase() ===
+                              opt.label.toLowerCase();
+                          return (
+                            <button
+                              key={`${currentQuestion.id}-tf-${opt.idx}`}
+                              type="button"
+                              onClick={() =>
+                                handleAnswerChange(currentQuestion.id, opt.idx)
+                              }
+                              className={`flex items-center justify-center gap-2 rounded-lg border px-5 py-4 text-sm font-semibold transition-colors ${
+                                selected
+                                  ? opt.idx === 0
+                                    ? "border-[#15803D] bg-[#F0FDF4] text-[#15803D]"
+                                    : "border-[#B45309] bg-[#FFFBEB] text-[#B45309]"
+                                  : "border-[#CBD5E1] bg-[#FAF9F6] text-[#0F172A] hover:border-[#1B3B8C]/50 hover:bg-[#FFFFFF]"
+                              }`}
+                            >
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Math Problem: Step-by-Step + Dedicated Final Numeric & Unit Input */}
+                    {currentQuestion.type === "math_problem" &&
+                      (() => {
+                        const rawVal =
+                          typeof answers[currentQuestion.id] === "string"
+                            ? String(answers[currentQuestion.id])
+                            : "";
+                        const { work, finalValue } = splitMathAnswer(rawVal);
+                        return (
+                          <div className="mt-6 space-y-4">
+                            {currentQuestion.input_hint && (
+                              <p className="text-xs text-[#475569] select-none">
+                                {currentQuestion.input_hint}
+                              </p>
+                            )}
+                            <div>
+                              <label className="mb-1.5 block text-xs font-semibold tracking-wider text-[#475569] uppercase">
+                                Step-by-Step Calculation Work
+                              </label>
+                              <textarea
+                                rows={4}
+                                value={work}
+                                onChange={(e) =>
+                                  handleAnswerChange(
+                                    currentQuestion.id,
+                                    combineMathAnswer(e.target.value, finalValue)
+                                  )
+                                }
+                                onPaste={(e) => e.preventDefault()}
+                                onCopy={(e) => e.preventDefault()}
+                                onCut={(e) => e.preventDefault()}
+                                placeholder="Write given values, formula, and substitution steps..."
+                                className="w-full rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] p-4 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none"
+                              />
+                            </div>
+                            <div className="rounded-lg border border-[#DBEAFE] bg-[#EFF4FC] p-4">
+                              <label className="mb-1.5 block text-xs font-semibold tracking-wider text-[#1B3B8C] uppercase">
+                                Final Numerical Answer &amp; Unit
+                              </label>
+                              <input
+                                type="text"
+                                value={finalValue}
+                                onChange={(e) =>
+                                  handleAnswerChange(
+                                    currentQuestion.id,
+                                    combineMathAnswer(work, e.target.value)
+                                  )
+                                }
+                                onPaste={(e) => e.preventDefault()}
+                                placeholder="e.g. 24.5 m/s"
+                                className="w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none"
+                              />
+                            </div>
+                            <p className="text-[11px] text-[#64748B] select-none">
+                              Pasting is disabled. Enter both your working and final numeric result with SI unit.
+                            </p>
+                          </div>
+                        );
+                      })()}
+
+                    {/* Written Response Inputs: Short / Broad / Problem-Solving / Scenario */}
+                    {(currentQuestion.type === "short_question" ||
+                      currentQuestion.type === "broad_question" ||
+                      currentQuestion.type === "problem_solving" ||
                       currentQuestion.type === "scenario") && (
                       <div className="mt-6 space-y-2">
                         {currentQuestion.input_hint && (
@@ -1241,7 +1418,13 @@ export function IsolatedExamRunner({
                           </p>
                         )}
                         <textarea
-                          rows={currentQuestion.type === "scenario" ? 7 : 5}
+                          rows={
+                            currentQuestion.type === "short_question"
+                              ? 3
+                              : currentQuestion.type === "scenario"
+                                ? 7
+                                : 5
+                          }
                           value={
                             typeof answers[currentQuestion.id] === "string"
                               ? String(answers[currentQuestion.id])
@@ -1257,9 +1440,11 @@ export function IsolatedExamRunner({
                           onCopy={(e) => e.preventDefault()}
                           onCut={(e) => e.preventDefault()}
                           placeholder={
-                            currentQuestion.type === "scenario"
-                              ? "Write your structured analysis covering root cause, technical remediation, and verification steps..."
-                              : "Show your calculation steps and final numeric answer..."
+                            currentQuestion.type === "short_question"
+                              ? "Write a concise, clear explanation (1-2 sentences)..."
+                              : currentQuestion.type === "scenario"
+                                ? "Write your structured analysis covering root cause, technical remediation, and verification steps..."
+                                : "Show your derivation steps, governing equation, and final answer..."
                           }
                           className="w-full rounded-lg border border-[#CBD5E1] bg-[#FFFFFF] p-4 text-sm leading-relaxed text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1B3B8C] focus:ring-2 focus:ring-[#1B3B8C]/15 focus:outline-none"
                         />

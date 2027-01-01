@@ -61,7 +61,8 @@ function sortSectorOptions(options: TopicSectorOption[]): TopicSectorOption[] {
     if (slug === "networking") return 0;
     if (slug === "cybersecurity") return 1;
     if (slug === "systems-analysis-design") return 2;
-    return 3;
+    if (slug === "physics") return 3;
+    return 4;
   };
   return options.sort((a, b) => {
     const r = rank(a.slug) - rank(b.slug);

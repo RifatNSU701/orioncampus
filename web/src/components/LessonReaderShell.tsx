@@ -13,6 +13,7 @@ import {
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
+  PHYSICS_COURSE_SLUG,
 } from "@/lib/course-constants";
 import type { LessonDetailData } from "@/lib/course-data";
 import type { ContextualAssessmentBadge } from "@/lib/assessment-queries";
@@ -21,16 +22,24 @@ import { LessonSidebar } from "@/components/LessonSidebar";
 import { LessonMarkdown } from "@/components/LessonMarkdown";
 import { LessonCompletionBar } from "@/components/LessonCompletionBar";
 import { ModuleAssessmentCard } from "@/components/ModuleAssessmentCard";
+import {
+  PhysicsSubModuleViewer,
+  type PhysicsSubModuleItem,
+} from "@/components/PhysicsSubModuleViewer";
 import { VisualGuidePanel } from "@/components/labs/VisualGuidePanel";
 
 interface LessonReaderShellProps {
   data: LessonDetailData;
   moduleAssessment?: ContextualAssessmentBadge | null;
+  physicsSubModules?: PhysicsSubModuleItem[];
+  moduleQuizAssessmentId?: string | null;
 }
 
 export function LessonReaderShell({
   data,
   moduleAssessment = null,
+  physicsSubModules = [],
+  moduleQuizAssessmentId = null,
 }: LessonReaderShellProps) {
   const [completedIds, setCompletedIds] = useState<string[]>(
     data.completedLessonIds
@@ -49,17 +58,22 @@ export function LessonReaderShell({
   const isCurrentCompleted = completedIds.includes(currentLesson.id);
   const isCyber = data.course?.slug === CYBERSECURITY_COURSE_SLUG;
   const isIsad = data.course?.slug === ISAD_COURSE_SLUG;
+  const isPhysics = data.course?.slug === PHYSICS_COURSE_SLUG;
   const isMultiClass = isCyber || isIsad;
   const courseHref = isCyber
     ? "/course?track=cybersecurity"
     : isIsad
       ? `/course?track=${ISAD_SECTOR_SLUG}`
-      : "/course";
+      : isPhysics
+        ? `/courses/${PHYSICS_COURSE_SLUG}`
+        : "/course";
   const courseLabel = isCyber
     ? "Cybersecurity"
     : isIsad
       ? "Information System Analysis and Design"
-      : "Computer Networking";
+      : isPhysics
+        ? "Elementary Physics"
+        : "Computer Networking";
   const courseTitle = data.course?.title ?? "Computer Networking";
   const isFreePreview = !data.isSignedIn && currentLesson.moduleNumber === 1;
 
@@ -139,19 +153,33 @@ export function LessonReaderShell({
             <LessonMarkdown content={currentLesson.contentMarkdown} />
           </div>
 
-          {/* Collapsible Interactive Visual Explainer (All Networking & Cybersecurity modules) */}
-          <div className="mt-6">
-            <VisualGuidePanel
+          {physicsSubModules.length > 0 ? (
+            <PhysicsSubModuleViewer
               animationKey={resolveAnimationKey(
                 currentLesson.moduleNumber,
                 null,
                 currentLesson.slug
               )}
-              heading="Interactive Visual Explainer"
-              description="Step through an animated diagram of this module's core concept in plain English."
-              defaultOpen={false}
+              moduleNumber={currentLesson.moduleNumber}
+              moduleTitle={currentLesson.moduleTitle}
+              subModules={physicsSubModules}
+              moduleQuizAssessmentId={moduleQuizAssessmentId}
+              isSignedIn={data.isSignedIn}
             />
-          </div>
+          ) : (
+            <div className="mt-6">
+              <VisualGuidePanel
+                animationKey={resolveAnimationKey(
+                  currentLesson.moduleNumber,
+                  null,
+                  currentLesson.slug
+                )}
+                heading="Interactive Visual Explainer"
+                description="Step through an animated diagram of this module's core concept in plain English."
+                defaultOpen={false}
+              />
+            </div>
+          )}
 
           {/* Key Takeaways Card */}
           {currentLesson.keyTakeaways.length > 0 && (

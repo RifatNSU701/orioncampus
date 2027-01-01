@@ -25,7 +25,39 @@ export type AnimationKey =
   | "state-class-uml"
   | "sequence-interaction-flow"
   | "arch-dfd-flow"
-  | "evm-risk-dashboard";
+  | "evm-risk-dashboard"
+  // Elementary Physics Phase 1 (M01-M10) & Phase 2 (M11-M21)
+  | PhysicsPhase1AnimationKey
+  | PhysicsPhase2AnimationKey;
+
+export type PhysicsPhase1AnimationKey =
+  | "phys-measurement-vernier"
+  | "phys-vectors-boat-river"
+  | "phys-dynamics-projectile"
+  | "phys-newtonian-banking"
+  | "phys-work-energy-roller"
+  | "phys-gravitation-orbit"
+  | "phys-matter-bernoulli"
+  | "phys-periodic-shm"
+  | "phys-waves-standing"
+  | "phys-gas-kinetic";
+
+export type PhysicsPhase2AnimationKey =
+  | "phys-thermo-carnot"
+  | "phys-electrostatics-capacitor"
+  | "phys-current-wheatstone"
+  | "phys-magnetism-lorentz"
+  | "phys-induction-ac"
+  | "phys-geom-optics-prism"
+  | "phys-phys-optics-doubleslit"
+  | "phys-modern-photoelectric"
+  | "phys-atomic-bohr"
+  | "phys-electronics-diode"
+  | "phys-astrophysics-hubble";
+
+export type PhysicsAnimationKey =
+  | PhysicsPhase1AnimationKey
+  | PhysicsPhase2AnimationKey;
 
 export interface AnimationMeta {
   key: AnimationKey;
@@ -55,6 +87,47 @@ export const ISAD_ANIMATION_KEYS: ReadonlySet<AnimationKey> = new Set([
   "arch-dfd-flow",
   "evm-risk-dashboard",
 ]);
+
+export const PHYSICS_PHASE1_ANIMATION_KEYS: ReadonlySet<PhysicsPhase1AnimationKey> =
+  new Set([
+    "phys-measurement-vernier",
+    "phys-vectors-boat-river",
+    "phys-dynamics-projectile",
+    "phys-newtonian-banking",
+    "phys-work-energy-roller",
+    "phys-gravitation-orbit",
+    "phys-matter-bernoulli",
+    "phys-periodic-shm",
+    "phys-waves-standing",
+    "phys-gas-kinetic",
+  ]);
+
+export function isPhysicsPhase1AnimationKey(
+  key: AnimationKey
+): key is PhysicsPhase1AnimationKey {
+  return PHYSICS_PHASE1_ANIMATION_KEYS.has(key as PhysicsPhase1AnimationKey);
+}
+
+export const PHYSICS_PHASE2_ANIMATION_KEYS: ReadonlySet<PhysicsPhase2AnimationKey> =
+  new Set([
+    "phys-thermo-carnot",
+    "phys-electrostatics-capacitor",
+    "phys-current-wheatstone",
+    "phys-magnetism-lorentz",
+    "phys-induction-ac",
+    "phys-geom-optics-prism",
+    "phys-phys-optics-doubleslit",
+    "phys-modern-photoelectric",
+    "phys-atomic-bohr",
+    "phys-electronics-diode",
+    "phys-astrophysics-hubble",
+  ]);
+
+export function isPhysicsPhase2AnimationKey(
+  key: AnimationKey
+): key is PhysicsPhase2AnimationKey {
+  return PHYSICS_PHASE2_ANIMATION_KEYS.has(key as PhysicsPhase2AnimationKey);
+}
 
 export const ANIMATION_META: Record<AnimationKey, AnimationMeta> = {
   // Networking
@@ -206,7 +279,204 @@ export const ANIMATION_META: Record<AnimationKey, AnimationMeta> = {
     subtitle: "Read PV, EV, AC, SPI/CPI indices beside Probability x Impact risk response tracking.",
     badge: "Class 2 · M21–M25",
   },
+
+  // Elementary Physics Phase 1 (Modules 1-10)
+  "phys-measurement-vernier": {
+    key: "phys-measurement-vernier",
+    title: "Interactive Vernier Caliper",
+    subtitle: "Slide the movable jaw to inspect main scale, Vernier coincidence, and 0.01 cm least count.",
+    badge: "Phase 1 · M01",
+  },
+  "phys-vectors-boat-river": {
+    key: "phys-vectors-boat-river",
+    title: "Boat-River Vector Resolution",
+    subtitle: "Adjust boat heading, boat speed, and river current to compare crossing time and drift.",
+    badge: "Phase 1 · M02",
+  },
+  "phys-dynamics-projectile": {
+    key: "phys-dynamics-projectile",
+    title: "Parabolic Projectile Simulator",
+    subtitle: "Watch horizontal and vertical velocity vectors evolve across flight time, apex, and range.",
+    badge: "Phase 1 · M03",
+  },
+  "phys-newtonian-banking": {
+    key: "phys-newtonian-banking",
+    title: "Banked Curve Force Diagram",
+    subtitle: "Tune speed and turn radius to resolve normal force into centripetal and vertical support.",
+    badge: "Phase 1 · M04",
+  },
+  "phys-work-energy-roller": {
+    key: "phys-work-energy-roller",
+    title: "Mechanical Energy Conservation",
+    subtitle: "Track kinetic, potential, and constant total energy along a roller track or spring-mass.",
+    badge: "Phase 1 · M05",
+  },
+  "phys-gravitation-orbit": {
+    key: "phys-gravitation-orbit",
+    title: "Satellite Orbits & Escape Speed",
+    subtitle: "Compare sub-orbital, circular, elliptical, and escape trajectories around Earth.",
+    badge: "Phase 1 · M06",
+  },
+  "phys-matter-bernoulli": {
+    key: "phys-matter-bernoulli",
+    title: "Venturi Pipe & Capillary Rise",
+    subtitle: "Explore Bernoulli pressure drops across a throat and meniscus rise inside narrow tubes.",
+    badge: "Phase 1 · M07",
+  },
+  "phys-periodic-shm": {
+    key: "phys-periodic-shm",
+    title: "Pendulum, Reference Circle & SHM",
+    subtitle: "Synchronize angular swings with phasor projection and live displacement/velocity waves.",
+    badge: "Phase 1 · M08",
+  },
+  "phys-waves-standing": {
+    key: "phys-waves-standing",
+    title: "Standing Waves & Acoustic Beats",
+    subtitle: "Switch between harmonic modes (n = 1..4) with nodes/antinodes and beat interference.",
+    badge: "Phase 1 · M09",
+  },
+  "phys-gas-kinetic": {
+    key: "phys-gas-kinetic",
+    title: "Ideal Gas Chamber & Kinetic Theory",
+    subtitle: "Adjust Kelvin temperature and piston volume to observe particle speed and wall pressure.",
+    badge: "Phase 1 · M10",
+  },
+
+  // Elementary Physics Phase 2 (Modules 11-21)
+  "phys-thermo-carnot": {
+    key: "phys-thermo-carnot",
+    title: "Carnot Engine & P-V Indicator Loop",
+    subtitle: "Synchronize all four reversible strokes with T_H and T_C sliders updating maximum efficiency.",
+    badge: "Phase 2 · M11",
+  },
+  "phys-electrostatics-capacitor": {
+    key: "phys-electrostatics-capacitor",
+    title: "Parallel-Plate Capacitor & Dielectric",
+    subtitle: "Slide a dielectric slab into the uniform field to watch capacitance and stored energy climb.",
+    badge: "Phase 2 · M12",
+  },
+  "phys-current-wheatstone": {
+    key: "phys-current-wheatstone",
+    title: "Balanced Wheatstone Bridge",
+    subtitle: "Tune resistor R until P/Q = R/S and watch the central galvanometer needle swing to zero.",
+    badge: "Phase 2 · M13",
+  },
+  "phys-magnetism-lorentz": {
+    key: "phys-magnetism-lorentz",
+    title: "Cyclotron Motion & Lorentz Force",
+    subtitle: "Vary speed and magnetic field B to inspect perpendicular v, F, and orbital radius r = mv/qB.",
+    badge: "Phase 2 · M14",
+  },
+  "phys-induction-ac": {
+    key: "phys-induction-ac",
+    title: "AC Generator & Transformer Ratios",
+    subtitle: "Sync coil rotation with sinusoidal EMF and toggle to step-up / step-down transformer coupling.",
+    badge: "Phase 2 · M15",
+  },
+  "phys-geom-optics-prism": {
+    key: "phys-geom-optics-prism",
+    title: "Prism Dispersion & Thin-Lens Rays",
+    subtitle: "Compare red-to-violet angular spreading with real-time convex lens ray tracing and magnification.",
+    badge: "Phase 2 · M16",
+  },
+  "phys-phys-optics-doubleslit": {
+    key: "phys-phys-optics-doubleslit",
+    title: "Young's Double-Slit Interference",
+    subtitle: "Adjust wavelength and slit spacing to watch coherent wavefronts reshape fringe width beta.",
+    badge: "Phase 2 · M17",
+  },
+  "phys-modern-photoelectric": {
+    key: "phys-modern-photoelectric",
+    title: "Photoelectric Effect Chamber",
+    subtitle: "Test metals and light frequencies to check threshold f0, kinetic energy K_max, and stopping voltage.",
+    badge: "Phase 2 · M18",
+  },
+  "phys-atomic-bohr": {
+    key: "phys-atomic-bohr",
+    title: "Bohr Transitions & Half-Life Decay",
+    subtitle: "Trigger hydrogen electron jumps across spectral series or explore exponential radioactive decay.",
+    badge: "Phase 2 · M19",
+  },
+  "phys-electronics-diode": {
+    key: "phys-electronics-diode",
+    title: "Bridge Rectifier & Digital Logic Gates",
+    subtitle: "Compare AC-to-DC full-wave rectification with interactive AND/OR/NAND/NOR/XOR truth tables.",
+    badge: "Phase 2 · M20",
+  },
+  "phys-astrophysics-hubble": {
+    key: "phys-astrophysics-hubble",
+    title: "Hubble Expansion & Stellar Lifecycle",
+    subtitle: "Observe distance-scaled galactic redshift and step through star evolution from birth to black hole.",
+    badge: "Phase 2 · M21",
+  },
 };
+
+export function resolvePhysicsAnimationByModule(
+  moduleNumber: number
+): PhysicsAnimationKey | null {
+  switch (moduleNumber) {
+    case 1:
+      return "phys-measurement-vernier";
+    case 2:
+      return "phys-vectors-boat-river";
+    case 3:
+      return "phys-dynamics-projectile";
+    case 4:
+      return "phys-newtonian-banking";
+    case 5:
+      return "phys-work-energy-roller";
+    case 6:
+      return "phys-gravitation-orbit";
+    case 7:
+      return "phys-matter-bernoulli";
+    case 8:
+      return "phys-periodic-shm";
+    case 9:
+      return "phys-waves-standing";
+    case 10:
+      return "phys-gas-kinetic";
+    case 11:
+      return "phys-thermo-carnot";
+    case 12:
+      return "phys-electrostatics-capacitor";
+    case 13:
+      return "phys-current-wheatstone";
+    case 14:
+      return "phys-magnetism-lorentz";
+    case 15:
+      return "phys-induction-ac";
+    case 16:
+      return "phys-geom-optics-prism";
+    case 17:
+      return "phys-phys-optics-doubleslit";
+    case 18:
+      return "phys-modern-photoelectric";
+    case 19:
+      return "phys-atomic-bohr";
+    case 20:
+      return "phys-electronics-diode";
+    case 21:
+      return "phys-astrophysics-hubble";
+    default:
+      return null;
+  }
+}
+
+function parsePhysicsModuleFromSlug(slug?: string | null): number | null {
+  if (typeof slug !== "string") return null;
+  const normalized = slug.trim().toLowerCase();
+  const overviewMatch = normalized.match(/^(?:lab-)?ep-m(\d{2})-/);
+  if (overviewMatch) {
+    const num = Number.parseInt(overviewMatch[1], 10);
+    return Number.isFinite(num) && num >= 1 && num <= 21 ? num : null;
+  }
+  const subMatch = normalized.match(/^(?:lab-)?ep-(\d{1,2})-/);
+  if (subMatch) {
+    const num = Number.parseInt(subMatch[1], 10);
+    return Number.isFinite(num) && num >= 1 && num <= 21 ? num : null;
+  }
+  return null;
+}
 
 export function resolveIsadAnimationByModule(moduleNumber: number): AnimationKey {
   if (moduleNumber <= 4) return "sdlc-feasibility-flow";
@@ -323,9 +593,79 @@ export function resolveAnimationKey(
       case "evm-risk-dashboard":
       case "evm_risk_dashboard":
         return "evm-risk-dashboard";
+      case "phys-measurement-vernier":
+      case "phys_measurement_vernier":
+        return "phys-measurement-vernier";
+      case "phys-vectors-boat-river":
+      case "phys_vectors_boat_river":
+        return "phys-vectors-boat-river";
+      case "phys-dynamics-projectile":
+      case "phys_dynamics_projectile":
+        return "phys-dynamics-projectile";
+      case "phys-newtonian-banking":
+      case "phys_newtonian_banking":
+        return "phys-newtonian-banking";
+      case "phys-work-energy-roller":
+      case "phys_work_energy_roller":
+        return "phys-work-energy-roller";
+      case "phys-gravitation-orbit":
+      case "phys_gravitation_orbit":
+        return "phys-gravitation-orbit";
+      case "phys-matter-bernoulli":
+      case "phys_matter_bernoulli":
+        return "phys-matter-bernoulli";
+      case "phys-periodic-shm":
+      case "phys_periodic_shm":
+        return "phys-periodic-shm";
+      case "phys-waves-standing":
+      case "phys_waves_standing":
+        return "phys-waves-standing";
+      case "phys-gas-kinetic":
+      case "phys_gas_kinetic":
+        return "phys-gas-kinetic";
+      case "phys-thermo-carnot":
+      case "phys_thermo_carnot":
+        return "phys-thermo-carnot";
+      case "phys-electrostatics-capacitor":
+      case "phys_electrostatics_capacitor":
+        return "phys-electrostatics-capacitor";
+      case "phys-current-wheatstone":
+      case "phys_current_wheatstone":
+        return "phys-current-wheatstone";
+      case "phys-magnetism-lorentz":
+      case "phys_magnetism_lorentz":
+        return "phys-magnetism-lorentz";
+      case "phys-induction-ac":
+      case "phys_induction_ac":
+        return "phys-induction-ac";
+      case "phys-geom-optics-prism":
+      case "phys_geom_optics_prism":
+        return "phys-geom-optics-prism";
+      case "phys-phys-optics-doubleslit":
+      case "phys_phys_optics_doubleslit":
+        return "phys-phys-optics-doubleslit";
+      case "phys-modern-photoelectric":
+      case "phys_modern_photoelectric":
+        return "phys-modern-photoelectric";
+      case "phys-atomic-bohr":
+      case "phys_atomic_bohr":
+        return "phys-atomic-bohr";
+      case "phys-electronics-diode":
+      case "phys_electronics_diode":
+        return "phys-electronics-diode";
+      case "phys-astrophysics-hubble":
+      case "phys_astrophysics_hubble":
+        return "phys-astrophysics-hubble";
       default:
         break;
     }
+  }
+
+  // 1b. Elementary Physics lesson, sub-module, or overview slug (M01-M21)
+  const physicsModuleNum = parsePhysicsModuleFromSlug(slug);
+  if (physicsModuleNum !== null) {
+    const physKey = resolvePhysicsAnimationByModule(physicsModuleNum);
+    if (physKey) return physKey;
   }
 
   // 2. Cybersecurity lesson or lab slug (M01-M64)

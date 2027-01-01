@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
+  Atom,
   Award,
   BookOpen,
+  CheckCircle2,
   Clock,
   FlaskConical,
   Layers,
@@ -21,6 +23,8 @@ import {
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
+  PHYSICS_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import { fetchCourseHubData } from "@/lib/course-data";
 import { getCourseExamsWithEligibility } from "@/lib/exam-eligibility";
@@ -69,6 +73,12 @@ function resolveCanonicalSlug(raw: string): string {
   ) {
     return ISAD_COURSE_SLUG;
   }
+  if (
+    normalized === PHYSICS_COURSE_SLUG ||
+    normalized === PHYSICS_SECTOR_SLUG
+  ) {
+    return PHYSICS_COURSE_SLUG;
+  }
   return normalized;
 }
 
@@ -89,22 +99,29 @@ async function CourseDetailContent({
   const standardTitle = getStandardCourseTitle(course.slug, course.title);
   const isCyber = course.slug === CYBERSECURITY_COURSE_SLUG;
   const isIsad = course.slug === ISAD_COURSE_SLUG;
+  const isPhysics = course.slug === PHYSICS_COURSE_SLUG;
+  const moduleOneLesson = data.allLessons.find((l) => l.moduleNumber === 1);
   const courseReaderHref = isCyber
     ? "/course?track=cybersecurity"
     : isIsad
       ? `/course?track=${ISAD_SECTOR_SLUG}`
-      : "/course";
+      : isPhysics
+        ? moduleOneLesson
+          ? `/course/${moduleOneLesson.slug}`
+          : `/courses/${PHYSICS_COURSE_SLUG}`
+        : "/course";
   const examTrack = isCyber
     ? "cybersecurity"
     : isIsad
       ? ISAD_SECTOR_SLUG
-      : "networking";
+      : isPhysics
+        ? PHYSICS_SECTOR_SLUG
+        : "networking";
   const totalLabs = data.phases.reduce(
     (sum, p) => sum + p.modules.reduce((mSum, m) => mSum + m.labs.length, 0),
     0
   );
   const totalHours = Math.round((data.totalEstimatedMinutes / 60) * 10) / 10;
-  const moduleOneLesson = data.allLessons.find((l) => l.moduleNumber === 1);
 
   let currentUserId: string | null = null;
   let enrollmentStatus: "none" | "enrolled" | "completed" | "dropped" = "none";
@@ -137,6 +154,49 @@ async function CourseDetailContent({
     course.slug,
     currentUserId
   );
+
+  // Load granular sub-modules (e.g., Elementary Physics 1.1-21.4) when present.
+  const subModulesByModuleId = new Map<
+    string,
+    Array<{ id: string; code: string; title: string; orderIndex: number }>
+  >();
+  const completedSubModuleIds = new Set<string>();
+  if (isPhysics && isSupabaseConfigured()) {
+    const supabase = await createClient();
+    const [subsRes, subProgRes] = await Promise.all([
+      supabase
+        .from("sub_modules")
+        .select("id, module_id, code, title, order_index")
+        .eq("course_id", course.id)
+        .order("global_order", { ascending: true }),
+      currentUserId
+        ? supabase
+            .from("sub_module_progress")
+            .select("sub_module_id")
+            .eq("user_id", currentUserId)
+            .eq("course_id", course.id)
+            .eq("completed", true)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    if (!subsRes.error && subsRes.data) {
+      for (const sm of subsRes.data) {
+        const list = subModulesByModuleId.get(sm.module_id) ?? [];
+        list.push({
+          id: sm.id,
+          code: sm.code,
+          title: sm.title,
+          orderIndex: sm.order_index,
+        });
+        subModulesByModuleId.set(sm.module_id, list);
+      }
+    }
+    if (!subProgRes.error && subProgRes.data) {
+      for (const row of subProgRes.data) {
+        completedSubModuleIds.add(row.sub_module_id);
+      }
+    }
+  }
 
   const Icon = isCyber ? Shield : isIsad ? Layers : Network;
   const classCount = isCyber ? 4 : isIsad ? 2 : 0;
@@ -275,27 +335,72 @@ async function CourseDetailContent({
               <p className="mt-1 text-xs text-[#64748B] tabular-nums">
                 {phase.modules.length} modules &middot; ~{phase.totalMinutes} min
               </p>
-              <ul className="mt-3 space-y-1.5 text-xs text-[#334155]">
-                {phase.modules.map((mod) => (
-                  <li key={mod.id} className="flex items-center justify-between gap-2">
-                    <span className="truncate">
-                      <span className="mr-1.5 font-mono text-[11px] text-[#1B3B8C]">
-                        M{String(mod.moduleNumber).padStart(2, "0")}
-                      </span>
-                      {mod.title}
-                    </span>
-                    {!currentUserId && mod.moduleNumber > 1 ? (
-                      <Lock
-                        className="h-3 w-3 shrink-0 text-[#94A3B8]"
-                        aria-hidden="true"
-                      />
-                    ) : !currentUserId && mod.moduleNumber === 1 ? (
-                      <span className="shrink-0 rounded bg-[#F0FDF4] px-1.5 py-0.5 text-[10px] font-medium text-[#15803D]">
-                        Free
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
+              <ul className="mt-3 space-y-2.5 text-xs text-[#334155]">
+                {phase.modules.map((mod) => {
+                  const locked = !currentUserId && mod.moduleNumber > 1;
+                  const subs = subModulesByModuleId.get(mod.id) ?? [];
+                  const lessonSlug = mod.lesson?.slug ?? null;
+                  return (
+                    <li key={mod.id} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        {lessonSlug && !locked ? (
+                          <Link
+                            href={`/course/${lessonSlug}`}
+                            className="truncate font-medium text-[#0F172A] hover:text-[#1B3B8C]"
+                          >
+                            <span className="mr-1.5 font-mono text-[11px] text-[#1B3B8C]">
+                              M{String(mod.moduleNumber).padStart(2, "0")}
+                            </span>
+                            {mod.title}
+                          </Link>
+                        ) : (
+                          <span className="truncate">
+                            <span className="mr-1.5 font-mono text-[11px] text-[#1B3B8C]">
+                              M{String(mod.moduleNumber).padStart(2, "0")}
+                            </span>
+                            {mod.title}
+                          </span>
+                        )}
+                        {locked ? (
+                          <Lock
+                            className="h-3 w-3 shrink-0 text-[#94A3B8]"
+                            aria-hidden="true"
+                          />
+                        ) : !currentUserId && mod.moduleNumber === 1 ? (
+                          <span className="shrink-0 rounded bg-[#F0FDF4] px-1.5 py-0.5 text-[10px] font-medium text-[#15803D]">
+                            Free
+                          </span>
+                        ) : null}
+                      </div>
+                      {isPhysics && subs.length > 0 && (
+                        <ul className="ml-6 space-y-1 border-l border-[#E2E8F0] pl-3">
+                          {subs.map((sm) => {
+                            const done = completedSubModuleIds.has(sm.id);
+                            return (
+                              <li
+                                key={sm.id}
+                                className="flex items-center justify-between gap-2 text-[11px] text-[#475569]"
+                              >
+                                <span className="truncate">
+                                  <span className="mr-1 font-mono font-semibold text-[#64748B]">
+                                    {sm.code}
+                                  </span>
+                                  {sm.title}
+                                </span>
+                                {done && (
+                                  <CheckCircle2
+                                    className="h-3 w-3 shrink-0 text-[#15803D]"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}
@@ -364,6 +469,19 @@ async function CourseDetailContent({
         isSignedIn={Boolean(currentUserId)}
         loginNextPath={`/courses/${course.slug}`}
       />
+
+      {/* Subtle Academic References Footer (Physics course page only) */}
+      {isPhysics && (
+        <footer className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] px-5 py-4 text-xs leading-relaxed text-[#64748B]">
+          <p className="inline-flex items-center gap-1.5 font-semibold tracking-wider text-[#475569] uppercase">
+            <Atom className="h-3.5 w-3.5 text-[#1B3B8C]" aria-hidden="true" />
+            Academic References
+          </p>
+          <p className="mt-1.5">
+            Core concepts, problem structures, and SI conventions align with standard introductory physics references including Halliday, Resnick &amp; Walker (<em>Fundamentals of Physics</em>), Young &amp; Freedman (<em>University Physics</em>), Serway &amp; Jewett (<em>Physics for Scientists and Engineers</em>), and standard upper-secondary regional physics syllabi. All lesson prose, analogies, diagrams, and assessment banks on OrionCampus are independently authored.
+          </p>
+        </footer>
+      )}
     </div>
   );
 }

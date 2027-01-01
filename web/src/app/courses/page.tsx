@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
-  Atom,
   Clock,
   Cog,
   Dna,
@@ -14,21 +13,18 @@ import {
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
+  PHYSICS_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import { CourseCard, type CourseCardProps } from "@/components/CourseCard";
 
 export const metadata: Metadata = {
   title: "Courses",
   description:
-    "Browse OrionCampus flagship Zero-to-Advanced courses across Computer Networking, Cybersecurity, Information System Analysis and Design, and upcoming disciplines.",
+    "Browse OrionCampus flagship Zero-to-Advanced courses across Computer Networking, Cybersecurity, Information System Analysis and Design, Elementary Physics, and upcoming disciplines.",
 };
 
 const upcomingSectors = [
-  {
-    title: "Physics",
-    description: "Motion, energy, waves, and electricity made clear.",
-    icon: Atom,
-  },
   {
     title: "Mechanics",
     description: "Forces, structures, and how everyday machines work.",
@@ -144,6 +140,10 @@ async function CoursesCatalogContent() {
     completed: 0,
     total: 25,
   };
+  const physicsCounts = lessonCountsByCourseSlug.get(PHYSICS_COURSE_SLUG) ?? {
+    completed: 0,
+    total: 21,
+  };
 
   const activeCourses: CourseCardProps[] = [
     {
@@ -201,6 +201,25 @@ async function CoursesCatalogContent() {
       lessonsTotal: isadCounts.total,
       showProgress: isSignedIn,
       secondaryHref: `/exam?track=${encodeURIComponent(ISAD_SECTOR_SLUG)}`,
+      secondaryLabel: "Exam requirements",
+    },
+    {
+      slug: PHYSICS_COURSE_SLUG,
+      sectorSlug: PHYSICS_SECTOR_SLUG,
+      title: getStandardCourseTitle(PHYSICS_COURSE_SLUG),
+      description:
+        "Master 21 chapters and 84 structured sub-modules across mechanics, waves, gases, thermodynamics, electromagnetism, optics, modern physics, electronics, and astrophysics.",
+      href: `/courses/${PHYSICS_COURSE_SLUG}`,
+      tags: ["Mechanics & Waves", "Thermo & EM", "Optics & Quantum", "Astrophysics"],
+      classesLabel: "2 Phases · 84 Sub-Modules",
+      modulesCount: physicsCounts.total,
+      labsCount: labCountsByCourseSlug.get(PHYSICS_COURSE_SLUG) ?? 21,
+      examsLabel: "84 Sub-Module + 21 Quiz + 2 Phase + 1 Final · Credential",
+      hasCertificate: true,
+      lessonsCompleted: physicsCounts.completed,
+      lessonsTotal: physicsCounts.total,
+      showProgress: isSignedIn,
+      secondaryHref: `/exam?track=${encodeURIComponent(PHYSICS_SECTOR_SLUG)}`,
       secondaryLabel: "Exam requirements",
     },
   ];

@@ -13,11 +13,13 @@ import {
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
+  PHYSICS_COURSE_SLUG,
 } from "@/lib/course-constants";
 import { fetchLessonDetailData } from "@/lib/course-data";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { loadModuleAssessmentBadge } from "@/lib/assessment-queries";
 import { LessonReaderShell } from "@/components/LessonReaderShell";
+import type { PhysicsSubModuleItem } from "@/components/PhysicsSubModuleViewer";
 
 export const metadata: Metadata = {
   title: "Course Lesson",
@@ -185,23 +187,92 @@ async function LessonContent({
   }
 
   let moduleAssessment = null;
-  if (data.isSignedIn && isSupabaseConfigured()) {
+  let physicsSubModules: PhysicsSubModuleItem[] = [];
+  let moduleQuizAssessmentId: string | null = null;
+  const isPhysicsCourse = data.course?.slug === PHYSICS_COURSE_SLUG;
+
+  if (isSupabaseConfigured()) {
     const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      moduleAssessment = await loadModuleAssessmentBadge(
-        supabase,
-        user.id,
-        data.currentLesson.moduleId,
-        data.course?.title ?? "OrionCampus"
+    let userId: string | null = null;
+    if (data.isSignedIn) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      userId = user?.id ?? null;
+      if (userId) {
+        moduleAssessment = await loadModuleAssessmentBadge(
+          supabase,
+          userId,
+          data.currentLesson.moduleId,
+          data.course?.title ?? "OrionCampus"
+        );
+      }
+    }
+
+    if (isPhysicsCourse) {
+      const [subsRes, progRes, defsRes] = await Promise.all([
+        supabase
+          .from("sub_modules")
+          .select(
+            "id, order_index, slug, code, title, summary, content_markdown, formulas_markdown, real_life_example, estimated_minutes"
+          )
+          .eq("module_id", data.currentLesson.moduleId)
+          .order("order_index", { ascending: true }),
+        userId
+          ? supabase
+              .from("sub_module_progress")
+              .select("sub_module_id")
+              .eq("user_id", userId)
+              .eq("module_id", data.currentLesson.moduleId)
+              .eq("completed", true)
+          : Promise.resolve({ data: [], error: null }),
+        supabase
+          .from("assessment_definitions")
+          .select("id, sub_module_id, assessment_type")
+          .eq("module_id", data.currentLesson.moduleId)
+          .in("assessment_type", ["sub_module_exam", "module_quiz"]),
+      ]);
+
+      const doneSubSet = new Set(
+        (progRes.data ?? []).map((r) => r.sub_module_id)
       );
+      const subExamIdBySubId = new Map<string, string>();
+      if (!defsRes.error && defsRes.data) {
+        for (const d of defsRes.data) {
+          if (d.assessment_type === "sub_module_exam" && d.sub_module_id) {
+            subExamIdBySubId.set(d.sub_module_id, d.id);
+          } else if (d.assessment_type === "module_quiz") {
+            moduleQuizAssessmentId = d.id;
+          }
+        }
+      }
+
+      if (!subsRes.error && subsRes.data) {
+        physicsSubModules = subsRes.data.map((sm) => ({
+          id: sm.id,
+          orderIndex: sm.order_index,
+          slug: sm.slug,
+          code: sm.code,
+          title: sm.title,
+          summary: sm.summary,
+          contentMarkdown: sm.content_markdown,
+          formulasMarkdown: sm.formulas_markdown,
+          realLifeExample: sm.real_life_example,
+          estimatedMinutes: sm.estimated_minutes,
+          completed: doneSubSet.has(sm.id),
+          examAssessmentId: subExamIdBySubId.get(sm.id) ?? null,
+        }));
+      }
     }
   }
 
   return (
-    <LessonReaderShell data={data} moduleAssessment={moduleAssessment} />
+    <LessonReaderShell
+      data={data}
+      moduleAssessment={moduleAssessment}
+      physicsSubModules={physicsSubModules}
+      moduleQuizAssessmentId={moduleQuizAssessmentId}
+    />
   );
 }
 

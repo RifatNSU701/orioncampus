@@ -6,6 +6,8 @@ import {
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
   NETWORKING_COURSE_SLUG,
+  PHYSICS_COURSE_SLUG,
+  PHYSICS_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import {
   calculateCourseGradebook,
@@ -16,6 +18,7 @@ import {
   type AssessmentSessionStatus,
   type AssessmentType,
   type CourseGradebook,
+  type CourseGradingConfig,
   type RetakeRequest,
   type RetakeRequestStatus,
 } from "@/lib/gradebook";
@@ -36,6 +39,8 @@ export interface StudentAssessmentItem {
   title: string;
   courseId: string;
   moduleId: string | null;
+  subModuleId?: string | null;
+  phaseNumber?: number | null;
   moduleNumber: number | null;
   moduleTitle: string | null;
   labId: string | null;
@@ -59,6 +64,7 @@ export interface StudentAssessmentItem {
 }
 
 export interface StudentGradebookSummary {
+  gradingModel: "standard_three_tier" | "physics_four_tier";
   moduleWeighted: number;
   moduleAveragePct: number;
   modulePassed: number;
@@ -67,6 +73,18 @@ export interface StudentGradebookSummary {
   labAveragePct: number;
   labPassed: number;
   labTotal: number;
+  subModuleWeighted: number;
+  subModuleAveragePct: number;
+  subModulePassed: number;
+  subModuleTotal: number;
+  quizWeighted: number;
+  quizAveragePct: number;
+  quizPassed: number;
+  quizTotal: number;
+  phaseWeighted: number;
+  phaseAveragePct: number;
+  phasePassed: number;
+  phaseTotal: number;
   finalWeighted: number;
   finalBestPct: number;
   finalPassed: boolean;
@@ -146,6 +164,7 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
 export function getCourseTrackSlugFromCourseSlug(courseSlug: string): string {
   if (courseSlug === CYBERSECURITY_COURSE_SLUG) return "cybersecurity";
   if (courseSlug === ISAD_COURSE_SLUG) return ISAD_SECTOR_SLUG;
+  if (courseSlug === PHYSICS_COURSE_SLUG) return PHYSICS_SECTOR_SLUG;
   return "networking";
 }
 
@@ -156,11 +175,15 @@ export function getCourseHrefFromCourseSlug(courseSlug: string): string {
   if (courseSlug === ISAD_COURSE_SLUG) {
     return `/course?track=${ISAD_SECTOR_SLUG}`;
   }
+  if (courseSlug === PHYSICS_COURSE_SLUG) {
+    return `/courses/${PHYSICS_COURSE_SLUG}`;
+  }
   return "/course";
 }
 
 function toSummary(gradebook: CourseGradebook): StudentGradebookSummary {
   return {
+    gradingModel: gradebook.gradingModel,
     moduleWeighted: round2(gradebook.moduleExams.weightedScore),
     moduleAveragePct: round2(gradebook.moduleExams.averagePercentage),
     modulePassed: gradebook.moduleExams.passedItems,
@@ -169,6 +192,18 @@ function toSummary(gradebook: CourseGradebook): StudentGradebookSummary {
     labAveragePct: round2(gradebook.labAssessments.averagePercentage),
     labPassed: gradebook.labAssessments.passedItems,
     labTotal: gradebook.labAssessments.totalItems,
+    subModuleWeighted: round2(gradebook.subModuleExams?.weightedScore ?? 0),
+    subModuleAveragePct: round2(gradebook.subModuleExams?.averagePercentage ?? 0),
+    subModulePassed: gradebook.subModuleExams?.passedItems ?? 0,
+    subModuleTotal: gradebook.subModuleExams?.totalItems ?? 0,
+    quizWeighted: round2(gradebook.moduleQuizzes?.weightedScore ?? 0),
+    quizAveragePct: round2(gradebook.moduleQuizzes?.averagePercentage ?? 0),
+    quizPassed: gradebook.moduleQuizzes?.passedItems ?? 0,
+    quizTotal: gradebook.moduleQuizzes?.totalItems ?? 0,
+    phaseWeighted: round2(gradebook.phaseExams?.weightedScore ?? 0),
+    phaseAveragePct: round2(gradebook.phaseExams?.averagePercentage ?? 0),
+    phasePassed: gradebook.phaseExams?.passedItems ?? 0,
+    phaseTotal: gradebook.phaseExams?.totalItems ?? 0,
     finalWeighted: round2(gradebook.courseFinal.weightedScore),
     finalBestPct: round2(gradebook.courseFinal.averagePercentage),
     finalPassed: gradebook.finalExamPassed,
@@ -209,6 +244,10 @@ function normalizeDef(row: Record<string, unknown>): AssessmentDefinition {
     id: String(row.id),
     course_id: String(row.course_id),
     module_id: typeof row.module_id === "string" ? row.module_id : null,
+    sub_module_id:
+      typeof row.sub_module_id === "string" ? row.sub_module_id : null,
+    phase_number:
+      typeof row.phase_number === "number" ? row.phase_number : null,
     lab_id: typeof row.lab_id === "string" ? row.lab_id : null,
     exam_id: typeof row.exam_id === "string" ? row.exam_id : null,
     slug: String(row.slug),
@@ -283,6 +322,7 @@ export async function loadPublishedCoursesOrdered(supabase: SupabaseClient): Pro
     NETWORKING_COURSE_SLUG,
     CYBERSECURITY_COURSE_SLUG,
     ISAD_COURSE_SLUG,
+    PHYSICS_COURSE_SLUG,
   ];
 
   return (data ?? [])
@@ -341,8 +381,42 @@ export async function loadStudentCourseGradebooks(
 
   const courseIds = targetCourses.map((c) => c.id);
 
+  // Load optional grading_config defensively (works cleanly before and after migration 021).
+  const gradingConfigByCourseId = new Map<string, CourseGradingConfig | null>();
+  const cfgRes = await supabase
+    .from("courses")
+    .select("id, grading_config")
+    .in("id", courseIds);
+  if (!cfgRes.error && cfgRes.data) {
+    for (const r of cfgRes.data as Array<{
+      id: string;
+      grading_config?: CourseGradingConfig | null;
+    }>) {
+      gradingConfigByCourseId.set(r.id, r.grading_config ?? null);
+    }
+  }
+
+  // Load assessment_definitions defensively with optional sub_module_id & phase_number.
+  const defsExtendedRes = await supabase
+    .from("assessment_definitions")
+    .select(
+      "id, course_id, module_id, sub_module_id, phase_number, lab_id, exam_id, slug, title, assessment_type, max_marks, passing_percentage, duration_minutes, max_base_attempts, created_at"
+    )
+    .in("course_id", courseIds)
+    .order("created_at", { ascending: true });
+
+  const defsRes =
+    defsExtendedRes.error?.code === "42703"
+      ? await supabase
+          .from("assessment_definitions")
+          .select(
+            "id, course_id, module_id, lab_id, exam_id, slug, title, assessment_type, max_marks, passing_percentage, duration_minutes, max_base_attempts, created_at"
+          )
+          .in("course_id", courseIds)
+          .order("created_at", { ascending: true })
+      : defsExtendedRes;
+
   const [
-    defsRes,
     modulesRes,
     lessonsRes,
     labsRes,
@@ -352,13 +426,6 @@ export async function loadStudentCourseGradebooks(
     evaluationsRes,
     certsRes,
   ] = await Promise.all([
-    supabase
-      .from("assessment_definitions")
-      .select(
-        "id, course_id, module_id, lab_id, exam_id, slug, title, assessment_type, max_marks, passing_percentage, duration_minutes, max_base_attempts, created_at"
-      )
-      .in("course_id", courseIds)
-      .order("created_at", { ascending: true }),
     supabase
       .from("modules")
       .select("id, course_id, module_number, title")
@@ -490,13 +557,20 @@ export async function loadStudentCourseGradebooks(
     const courseDefs = defs.filter((d) => d.course_id === course.id);
     const courseSessions = sessions.filter((s) => s.course_id === course.id);
     const courseRequests = requests.filter((r) => r.course_id === course.id);
+    const rawCfg = gradingConfigByCourseId.get(course.id) ?? null;
+    const effectiveCfg: CourseGradingConfig | null =
+      rawCfg ??
+      (course.slug === PHYSICS_COURSE_SLUG
+        ? { model: "physics_four_tier" }
+        : null);
 
     const rawGradebook = calculateCourseGradebook(
       userId ?? "",
       course.id,
       courseDefs,
       courseSessions,
-      courseRequests
+      courseRequests,
+      effectiveCfg
     );
 
     const items: StudentAssessmentItem[] = rawGradebook.items
@@ -511,6 +585,8 @@ export async function loadStudentCourseGradebooks(
           title: def.title,
           courseId: def.course_id,
           moduleId: modId,
+          subModuleId: def.sub_module_id ?? null,
+          phaseNumber: def.phase_number ?? null,
           moduleNumber: mod?.module_number ?? null,
           moduleTitle: mod?.title ?? null,
           labId: def.lab_id,
@@ -536,8 +612,11 @@ export async function loadStudentCourseGradebooks(
       .sort((a, b) => {
         const typeOrder: Record<AssessmentType, number> = {
           course_final: 0,
-          module_exam: 1,
-          lab_assessment: 2,
+          phase_exam: 1,
+          module_exam: 2,
+          module_quiz: 3,
+          sub_module_exam: 4,
+          lab_assessment: 5,
         };
         if (typeOrder[a.assessmentType] !== typeOrder[b.assessmentType]) {
           return typeOrder[a.assessmentType] - typeOrder[b.assessmentType];
