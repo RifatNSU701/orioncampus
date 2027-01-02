@@ -19,6 +19,8 @@ import {
   Terminal,
 } from "lucide-react";
 import {
+  AI_COURSE_SLUG,
+  AI_SECTOR_SLUG,
   CYBERSECURITY_COURSE_SLUG,
   getStandardCourseTitle,
   ISAD_COURSE_SLUG,
@@ -77,6 +79,15 @@ const DEFAULT_INDEX_COURSES: LiveIndexCourse[] = [
     examsLabel: "4-Tier + 1 Final",
     href: `/courses/${PHYSICS_COURSE_SLUG}`,
   },
+  {
+    slug: AI_COURSE_SLUG,
+    sectorSlug: AI_SECTOR_SLUG,
+    title: "Artificial Intelligence",
+    modulesCount: 18,
+    labsCount: 18,
+    examsLabel: "3-Tier + 1 Final",
+    href: `/courses/${AI_COURSE_SLUG}`,
+  },
 ];
 
 async function fetchLiveIndexCourses(): Promise<LiveIndexCourse[]> {
@@ -108,6 +119,7 @@ async function fetchLiveIndexCourses(): Promise<LiveIndexCourse[]> {
       CYBERSECURITY_COURSE_SLUG,
       ISAD_COURSE_SLUG,
       PHYSICS_COURSE_SLUG,
+      AI_COURSE_SLUG,
     ];
 
     const moduleCourseMap = new Map<string, string>();
@@ -150,7 +162,9 @@ async function fetchLiveIndexCourses(): Promise<LiveIndexCourse[]> {
             ? ISAD_SECTOR_SLUG
             : row.slug === PHYSICS_COURSE_SLUG
               ? PHYSICS_SECTOR_SLUG
-              : "networking";
+              : row.slug === AI_COURSE_SLUG
+                ? AI_SECTOR_SLUG
+                : "networking";
 
       return {
         slug: row.slug,
@@ -323,6 +337,21 @@ const academicPrograms: CourseCardProps[] = [
     modulesCount: 21,
     labsCount: 21,
     examsLabel: "4-Tier Assessments · Verifiable Credential",
+    hasCertificate: true,
+    ctaLabel: "View Program",
+  },
+  {
+    slug: AI_COURSE_SLUG,
+    sectorSlug: AI_SECTOR_SLUG,
+    title: getStandardCourseTitle(AI_COURSE_SLUG),
+    description:
+      "Study intelligent agents, search, planning, metaheuristics, CSPs, game theory, logic, Bayesian networks, HMMs, neural networks, CNNs, Transformers, and explainable AI with 72 interactive simulations.",
+    href: `/courses/${AI_COURSE_SLUG}`,
+    tags: ["Search & Planning", "Game Theory & Logic", "Bayes & HMMs", "Deep Vision & XAI"],
+    classesLabel: "6 Phases · 72 Sub-Modules",
+    modulesCount: 18,
+    labsCount: 18,
+    examsLabel: "3-Tier Assessments · Verifiable Credential",
     hasCertificate: true,
     ctaLabel: "View Program",
   },

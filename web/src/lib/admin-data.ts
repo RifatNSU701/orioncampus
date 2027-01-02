@@ -6,6 +6,7 @@ import {
   ISAD_COURSE_SLUG,
   NETWORKING_COURSE_SLUG,
   PHYSICS_COURSE_SLUG,
+  AI_COURSE_SLUG,
 } from "@/lib/course-constants";
 import {
   calculateCourseGradebook,
@@ -172,6 +173,7 @@ const CANONICAL_COURSE_ORDER = [
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
   PHYSICS_COURSE_SLUG,
+  AI_COURSE_SLUG,
 ];
 
 /**

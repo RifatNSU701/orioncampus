@@ -31,7 +31,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = {
   title: "Courses",
   description:
-    "Explore OrionCampus flagship Zero-to-Advanced courses in Computer Networking, Cybersecurity, and Information System Analysis and Design.",
+    "Explore OrionCampus flagship courses in Computer Networking, Cybersecurity, Information System Analysis and Design, Elementary Physics, and Artificial Intelligence.",
 };
 
 function CourseLoadingState() {

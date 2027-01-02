@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import {
+  AI_COURSE_SLUG,
+  AI_SECTOR_SLUG,
   CYBERSECURITY_COURSE_SLUG,
   getStandardCourseTitle,
   ISAD_COURSE_SLUG,
@@ -21,7 +23,7 @@ import { CourseCard, type CourseCardProps } from "@/components/CourseCard";
 export const metadata: Metadata = {
   title: "Courses",
   description:
-    "Browse OrionCampus flagship Zero-to-Advanced courses across Computer Networking, Cybersecurity, Information System Analysis and Design, Elementary Physics, and upcoming disciplines.",
+    "Browse OrionCampus flagship courses across Computer Networking, Cybersecurity, Information System Analysis and Design, Elementary Physics, Artificial Intelligence, and upcoming disciplines.",
 };
 
 const upcomingSectors = [
@@ -144,6 +146,10 @@ async function CoursesCatalogContent() {
     completed: 0,
     total: 21,
   };
+  const aiCounts = lessonCountsByCourseSlug.get(AI_COURSE_SLUG) ?? {
+    completed: 0,
+    total: 18,
+  };
 
   const activeCourses: CourseCardProps[] = [
     {
@@ -220,6 +226,25 @@ async function CoursesCatalogContent() {
       lessonsTotal: physicsCounts.total,
       showProgress: isSignedIn,
       secondaryHref: `/exam?track=${encodeURIComponent(PHYSICS_SECTOR_SLUG)}`,
+      secondaryLabel: "Exam requirements",
+    },
+    {
+      slug: AI_COURSE_SLUG,
+      sectorSlug: AI_SECTOR_SLUG,
+      title: getStandardCourseTitle(AI_COURSE_SLUG),
+      description:
+        "Explore 18 modules and 72 sub-modules covering intelligent agents, search, planning, metaheuristics, CSPs, game theory, logic, Bayes nets, HMMs, neural networks, CNNs, Transformers, and XAI.",
+      href: `/courses/${AI_COURSE_SLUG}`,
+      tags: ["Search & Planning", "Game Theory & Logic", "Bayes & HMMs", "Deep Vision & XAI"],
+      classesLabel: "6 Phases · 72 Sub-Modules",
+      modulesCount: aiCounts.total,
+      labsCount: labCountsByCourseSlug.get(AI_COURSE_SLUG) ?? 18,
+      examsLabel: "18 Module + 18 Lab + 1 Final · Credential",
+      hasCertificate: true,
+      lessonsCompleted: aiCounts.completed,
+      lessonsTotal: aiCounts.total,
+      showProgress: isSignedIn,
+      secondaryHref: `/exam?track=${encodeURIComponent(AI_SECTOR_SLUG)}`,
       secondaryLabel: "Exam requirements",
     },
   ];

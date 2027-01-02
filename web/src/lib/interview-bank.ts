@@ -1,12 +1,14 @@
 import { CYBER_INTERVIEW_BANK } from "./interview-bank-cyber";
 import { ISAD_INTERVIEW_BANK } from "./interview-bank-isad";
 import { PHYSICS_INTERVIEW_BANK } from "./interview-bank-physics";
+import { AI_INTERVIEW_BANK } from "./interview-bank-ai";
 
 export type InterviewSector =
   | "networking"
   | "cybersecurity"
   | "systems-analysis-design"
-  | "physics";
+  | "physics"
+  | "artificial-intelligence";
 
 export type NetworkingInterviewRole =
   | "junior-network-engineer"
@@ -30,11 +32,18 @@ export type PhysicsInterviewRole =
   | "physics-thermo-em"
   | "physics-optics-modern-electronics";
 
+export type AiInterviewRole =
+  | "ai-engineer"
+  | "ml-engineer"
+  | "cv-engineer"
+  | "ai-research-scientist";
+
 export type InterviewRole =
   | NetworkingInterviewRole
   | CybersecurityInterviewRole
   | IsadInterviewRole
-  | PhysicsInterviewRole;
+  | PhysicsInterviewRole
+  | AiInterviewRole;
 
 export type InterviewDifficulty = "Foundational" | "Intermediate" | "Scenario";
 
@@ -78,6 +87,12 @@ export const INTERVIEW_SECTOR_META: Record<
     shortLabel: "Physics",
     description:
       "40 conceptual and problem-solving Q&As across Classical Mechanics & Waves, Thermodynamics & EM, and Optics, Modern Physics & Electronics.",
+  },
+  "artificial-intelligence": {
+    label: "Artificial Intelligence",
+    shortLabel: "AI & ML",
+    description:
+      "40 rigorous Q&As for AI Engineer, Machine Learning Engineer, Computer Vision Engineer, and Research Scientist tracks.",
   },
 };
 
@@ -188,6 +203,34 @@ export const INTERVIEW_ROLE_META: Record<
     description:
       "TIR, prisms, lenses, interference, polarization, relativity, photoelectric effect, Bohr/nuclear decay, diodes, logic gates, and Hubble expansion.",
   },
+  "ai-engineer": {
+    sector: "artificial-intelligence",
+    label: "AI Engineer",
+    shortLabel: "AI Engineer",
+    description:
+      "Intelligent agents, uninformed/heuristic search, planning, annealing, CSPs, alpha-beta, game theory, logic, and diagnosis.",
+  },
+  "ml-engineer": {
+    sector: "artificial-intelligence",
+    label: "Machine Learning Engineer",
+    shortLabel: "ML Engineer",
+    description:
+      "Bayes' rule, Naive Bayes smoothing, Bayesian Networks, HMMs, Kalman filters, bias-variance, optimizers, imbalance, and SHAP/LIME.",
+  },
+  "cv-engineer": {
+    sector: "artificial-intelligence",
+    label: "Computer Vision Engineer",
+    shortLabel: "CV Engineer",
+    description:
+      "CNNs, receptive fields, ResNets, MobileNet, transfer learning, Vision Transformers, attention, Grad-CAM, and edge latency budgets.",
+  },
+  "ai-research-scientist": {
+    sector: "artificial-intelligence",
+    label: "AI Research Scientist",
+    shortLabel: "Research Scientist",
+    description:
+      "Scaled dot-product proofs, UCT bounds, treewidth, Markov ergodicity, convexity, GraphPlan heuristics, Shapley axioms, and ablations.",
+  },
 };
 
 export const INTERVIEW_ROLES_BY_SECTOR: Record<
@@ -215,6 +258,12 @@ export const INTERVIEW_ROLES_BY_SECTOR: Record<
     "physics-mechanics-waves",
     "physics-thermo-em",
     "physics-optics-modern-electronics",
+  ],
+  "artificial-intelligence": [
+    "ai-engineer",
+    "ml-engineer",
+    "cv-engineer",
+    "ai-research-scientist",
   ],
 };
 
@@ -812,5 +861,9 @@ export const INTERVIEW_BANK: InterviewQuestion[] = [
   ...PHYSICS_INTERVIEW_BANK.map((q) => ({
     ...q,
     sector: "physics" as const,
+  })),
+  ...AI_INTERVIEW_BANK.map((q) => ({
+    ...q,
+    sector: "artificial-intelligence" as const,
   })),
 ];

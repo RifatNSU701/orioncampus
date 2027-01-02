@@ -7,6 +7,7 @@ import {
   Layers,
 } from "lucide-react";
 import {
+  AI_SECTOR_SLUG,
   ISAD_SECTOR_SLUG,
   PHYSICS_SECTOR_SLUG,
 } from "@/lib/course-constants";
@@ -500,6 +501,86 @@ function PhysicsCoverArt() {
   );
 }
 
+function AICoverArt() {
+  return (
+    <svg
+      viewBox="0 0 640 360"
+      role="img"
+      aria-label="Artificial Intelligence search tree, neural graph, and probability node illustration"
+      className="h-full w-full"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <rect width="640" height="360" fill="#FAF9F6" />
+      <rect
+        x="44"
+        y="46"
+        width="552"
+        height="268"
+        rx="14"
+        fill="#FFFFFF"
+        stroke="#E2E8F0"
+        strokeWidth="1.5"
+      />
+      <rect x="44" y="46" width="552" height="40" rx="14" fill="#EFF4FC" />
+      <rect x="44" y="72" width="552" height="14" fill="#EFF4FC" />
+      <line x1="44" y1="86" x2="596" y2="86" stroke="#DBEAFE" strokeWidth="1.5" />
+
+      <circle cx="68" cy="66" r="4.5" fill="#1B3B8C" />
+      <rect x="82" y="61" width="116" height="10" rx="5" fill="#1B3B8C" opacity="0.2" />
+      <rect x="454" y="58" width="118" height="16" rx="8" fill="#F0FDF4" stroke="#BBF7D0" />
+      <text x="513" y="69" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700" fill="#15803D">
+        72 INTERACTIVE SIMS
+      </text>
+
+      {/* Left: Search Tree Motif */}
+      <g stroke="#CBD5E1" strokeWidth="2">
+        <line x1="158" y1="126" x2="108" y2="182" />
+        <line x1="158" y1="126" x2="208" y2="182" stroke="#15803D" strokeWidth="2.6" />
+        <line x1="108" y1="182" x2="84" y2="236" />
+        <line x1="108" y1="182" x2="132" y2="236" />
+        <line x1="208" y1="182" x2="184" y2="236" />
+        <line x1="208" y1="182" x2="234" y2="236" stroke="#15803D" strokeWidth="2.6" />
+      </g>
+      <circle cx="158" cy="126" r="11" fill="#1B3B8C" />
+      <circle cx="108" cy="182" r="9" fill="#FFFFFF" stroke="#1B3B8C" strokeWidth="2" />
+      <circle cx="208" cy="182" r="9" fill="#15803D" />
+      <circle cx="84" cy="236" r="7" fill="#FAF9F6" stroke="#94A3B8" strokeWidth="1.8" />
+      <circle cx="132" cy="236" r="7" fill="#FAF9F6" stroke="#94A3B8" strokeWidth="1.8" />
+      <circle cx="184" cy="236" r="7" fill="#FFFBEB" stroke="#B45309" strokeWidth="1.8" />
+      <circle cx="234" cy="236" r="9" fill="#15803D" />
+
+      {/* Center divider */}
+      <line x1="286" y1="112" x2="286" y2="262" stroke="#E2E8F0" strokeDasharray="4 4" />
+
+      {/* Right: Layered Neural & Probability Graph */}
+      <g stroke="#CBD5E1" strokeWidth="1.5">
+        <line x1="340" y1="138" x2="432" y2="124" />
+        <line x1="340" y1="138" x2="432" y2="184" stroke="#1B3B8C" strokeWidth="2" />
+        <line x1="340" y1="184" x2="432" y2="124" />
+        <line x1="340" y1="184" x2="432" y2="244" />
+        <line x1="340" y1="230" x2="432" y2="184" />
+        <line x1="340" y1="230" x2="432" y2="244" />
+        <line x1="432" y1="124" x2="528" y2="154" />
+        <line x1="432" y1="184" x2="528" y2="154" stroke="#1B3B8C" strokeWidth="2.2" />
+        <line x1="432" y1="184" x2="528" y2="214" />
+        <line x1="432" y1="244" x2="528" y2="214" stroke="#B45309" strokeWidth="2" />
+      </g>
+      <circle cx="340" cy="138" r="9" fill="#EFF4FC" stroke="#1B3B8C" strokeWidth="2" />
+      <circle cx="340" cy="184" r="9" fill="#EFF4FC" stroke="#1B3B8C" strokeWidth="2" />
+      <circle cx="340" cy="230" r="9" fill="#EFF4FC" stroke="#1B3B8C" strokeWidth="2" />
+      <circle cx="432" cy="124" r="10" fill="#FFFFFF" stroke="#0F172A" strokeWidth="2" />
+      <circle cx="432" cy="184" r="11" fill="#1B3B8C" />
+      <circle cx="432" cy="244" r="10" fill="#FFFBEB" stroke="#B45309" strokeWidth="2" />
+      <circle cx="528" cy="154" r="11" fill="#15803D" />
+      <circle cx="528" cy="214" r="11" fill="#B45309" />
+
+      <text x="68" y="296" fontSize="10" fontFamily="monospace" fill="#64748B">
+        SEARCH &middot; CSP &middot; GAME THEORY &middot; LOGIC &middot; BAYES &middot; DEEP VISION &middot; XAI
+      </text>
+    </svg>
+  );
+}
+
 function DisciplineCover({ sectorSlug }: { sectorSlug: string }) {
   if (sectorSlug === "cybersecurity") {
     return <CybersecurityCoverArt />;
@@ -509,6 +590,9 @@ function DisciplineCover({ sectorSlug }: { sectorSlug: string }) {
   }
   if (sectorSlug === PHYSICS_SECTOR_SLUG) {
     return <PhysicsCoverArt />;
+  }
+  if (sectorSlug === AI_SECTOR_SLUG) {
+    return <AICoverArt />;
   }
   return <NetworkingCoverArt />;
 }

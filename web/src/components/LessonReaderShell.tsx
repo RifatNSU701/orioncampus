@@ -10,6 +10,7 @@ import {
   Lock,
 } from "lucide-react";
 import {
+  AI_COURSE_SLUG,
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
@@ -59,6 +60,7 @@ export function LessonReaderShell({
   const isCyber = data.course?.slug === CYBERSECURITY_COURSE_SLUG;
   const isIsad = data.course?.slug === ISAD_COURSE_SLUG;
   const isPhysics = data.course?.slug === PHYSICS_COURSE_SLUG;
+  const isAi = data.course?.slug === AI_COURSE_SLUG;
   const isMultiClass = isCyber || isIsad;
   const courseHref = isCyber
     ? "/course?track=cybersecurity"
@@ -66,14 +68,18 @@ export function LessonReaderShell({
       ? `/course?track=${ISAD_SECTOR_SLUG}`
       : isPhysics
         ? `/courses/${PHYSICS_COURSE_SLUG}`
-        : "/course";
+        : isAi
+          ? `/courses/${AI_COURSE_SLUG}`
+          : "/course";
   const courseLabel = isCyber
     ? "Cybersecurity"
     : isIsad
       ? "Information System Analysis and Design"
       : isPhysics
         ? "Elementary Physics"
-        : "Computer Networking";
+        : isAi
+          ? "Artificial Intelligence"
+          : "Computer Networking";
   const courseTitle = data.course?.title ?? "Computer Networking";
   const isFreePreview = !data.isSignedIn && currentLesson.moduleNumber === 1;
 
@@ -160,6 +166,8 @@ export function LessonReaderShell({
                 null,
                 currentLesson.slug
               )}
+              courseSlug={data.course?.slug}
+              showFourTierExams={isPhysics}
               moduleNumber={currentLesson.moduleNumber}
               moduleTitle={currentLesson.moduleTitle}
               subModules={physicsSubModules}

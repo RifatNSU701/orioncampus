@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -11,9 +13,11 @@ import {
   Sigma,
 } from "lucide-react";
 import type { AnimationKey } from "@/lib/animation-map";
+import { AI_COURSE_SLUG, PHYSICS_COURSE_SLUG } from "@/lib/course-constants";
 import { VisualConceptAnimator } from "@/components/labs/VisualConceptAnimator";
 import { InlineMathText, LessonMarkdown } from "@/components/LessonMarkdown";
 import { getSubModuleSimulations } from "@/components/physics-sims/registry";
+import { getAISimulations } from "@/components/ai-sims/registry";
 
 export interface PhysicsSubModuleItem {
   id: string;
@@ -32,6 +36,8 @@ export interface PhysicsSubModuleItem {
 
 interface PhysicsSubModuleViewerProps {
   animationKey: AnimationKey;
+  courseSlug?: string;
+  showFourTierExams?: boolean;
   moduleNumber: number;
   moduleTitle: string;
   subModules: PhysicsSubModuleItem[];
@@ -41,6 +47,8 @@ interface PhysicsSubModuleViewerProps {
 
 export function PhysicsSubModuleViewer({
   animationKey,
+  courseSlug = PHYSICS_COURSE_SLUG,
+  showFourTierExams = true,
   moduleNumber,
   moduleTitle,
   subModules,
@@ -63,8 +71,13 @@ export function PhysicsSubModuleViewer({
 
   const isCompleted = Boolean(completedMap[active.id]);
   const completedCount = subModules.filter((s) => completedMap[s.id]).length;
-  const subModuleSims = getSubModuleSimulations(active.code);
+  const isAiCourse = courseSlug === AI_COURSE_SLUG;
+  const subModuleSims = isAiCourse
+    ? getAISimulations(active.code)
+    : getSubModuleSimulations(active.code);
   const hasSubModuleSims = subModuleSims.length > 0;
+  const hasPrev = activeIndex > 0;
+  const hasNext = activeIndex < subModules.length - 1;
 
   async function handleToggleComplete(subId: string, nextVal: boolean) {
     if (!isSignedIn) {
@@ -204,7 +217,9 @@ export function PhysicsSubModuleViewer({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-semibold tracking-wider text-[#1B3B8C] uppercase">
-                  Interactive Scientific Simulations
+                  {isAiCourse
+                    ? "Interactive AI Simulations"
+                    : "Interactive Scientific Simulations"}
                 </p>
                 <p className="text-xs text-[#64748B]">
                   {hasSubModuleSims
@@ -245,7 +260,7 @@ export function PhysicsSubModuleViewer({
             </div>
           ) : (
             <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-4 text-sm text-[#92400E]">
-              Detailed lesson text is ready in the seed scripts. Run the Elementary Physics content seeders to populate this sub-module.
+              Detailed lesson text is ready in the course seed scripts. Run the corresponding content seeders to populate this sub-module.
             </div>
           )}
 
@@ -290,29 +305,91 @@ export function PhysicsSubModuleViewer({
               </span>
             </button>
 
-            <button
-              type="button"
-              disabled={startingExamId === active.examAssessmentId}
-              onClick={() => void handleStartAssessment(active.examAssessmentId)}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1B3B8C] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#152E6E] disabled:opacity-60"
-            >
-              {startingExamId === active.examAssessmentId ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>Take Sub-Module Exam (10 Short Qs &middot; 20 Marks &middot; 15 Mins)</span>
-            </button>
+            {showFourTierExams ? (
+              <button
+                type="button"
+                disabled={startingExamId === active.examAssessmentId}
+                onClick={() => void handleStartAssessment(active.examAssessmentId)}
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1B3B8C] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#152E6E] disabled:opacity-60"
+              >
+                {startingExamId === active.examAssessmentId ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>Take Sub-Module Exam (10 Short Qs &middot; 20 Marks &middot; 15 Mins)</span>
+              </button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!hasPrev}
+                  onClick={() => {
+                    setActiveIndex((idx) => Math.max(0, idx - 1));
+                    setFeedbackError("");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#FAF9F6] disabled:opacity-40"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Prev Sub-Module</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={() => {
+                    setActiveIndex((idx) =>
+                      Math.min(subModules.length - 1, idx + 1)
+                    );
+                    setFeedbackError("");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#152E6E] disabled:opacity-40"
+                >
+                  <span>Next Sub-Module</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
+          {showFourTierExams && (hasPrev || hasNext) && (
+            <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-3">
+              <button
+                type="button"
+                disabled={!hasPrev}
+                onClick={() => {
+                  setActiveIndex((idx) => Math.max(0, idx - 1));
+                  setFeedbackError("");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9] disabled:opacity-40"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Previous</span>
+              </button>
+              <button
+                type="button"
+                disabled={!hasNext}
+                onClick={() => {
+                  setActiveIndex((idx) =>
+                    Math.min(subModules.length - 1, idx + 1)
+                  );
+                  setFeedbackError("");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#FAF9F6] px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9] disabled:opacity-40"
+              >
+                <span>Next</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* 3. Module Quiz Launch Card */}
+      {/* 3. Module Quiz Launch Card (4-tier courses only; Standard 3-Tier uses ModuleAssessmentCard) */}
+      {showFourTierExams && (
       <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-[#1B3B8C] uppercase">
-              Chapter Mastery Quiz
+              Chapter Assessment Quiz
             </p>
             <h3 className="mt-1 font-serif text-xl font-semibold text-[#0F172A]">
               Module {String(moduleNumber).padStart(2, "0")} Quiz: {moduleTitle}
@@ -336,6 +413,7 @@ export function PhysicsSubModuleViewer({
           </button>
         </div>
       </section>
+      )}
     </div>
   );
 }

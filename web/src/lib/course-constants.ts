@@ -4,12 +4,15 @@ export const ISAD_COURSE_SLUG = "complete-isad-mastery";
 export const ISAD_SECTOR_SLUG = "systems-analysis-design";
 export const PHYSICS_COURSE_SLUG = "elementary-physics";
 export const PHYSICS_SECTOR_SLUG = "physics";
+export const AI_COURSE_SLUG = "artificial-intelligence";
+export const AI_SECTOR_SLUG = "artificial-intelligence";
 
 export const STANDARD_COURSE_TITLES: Record<string, string> = {
   [NETWORKING_COURSE_SLUG]: "Computer Networking",
   [CYBERSECURITY_COURSE_SLUG]: "Cybersecurity",
   [ISAD_COURSE_SLUG]: "Information System Analysis and Design",
   [PHYSICS_COURSE_SLUG]: "Elementary Physics",
+  [AI_COURSE_SLUG]: "Artificial Intelligence",
 };
 
 export function getStandardCourseTitle(
@@ -23,6 +26,7 @@ export function getCourseTrackSlug(courseSlug: string): string {
   if (courseSlug === CYBERSECURITY_COURSE_SLUG) return "cybersecurity";
   if (courseSlug === ISAD_COURSE_SLUG) return ISAD_SECTOR_SLUG;
   if (courseSlug === PHYSICS_COURSE_SLUG) return PHYSICS_SECTOR_SLUG;
+  if (courseSlug === AI_COURSE_SLUG) return AI_SECTOR_SLUG;
   return "networking";
 }
 

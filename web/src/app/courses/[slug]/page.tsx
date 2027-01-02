@@ -8,6 +8,7 @@ import {
   Atom,
   Award,
   BookOpen,
+  Brain,
   CheckCircle2,
   Clock,
   FlaskConical,
@@ -19,6 +20,8 @@ import {
 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import {
+  AI_COURSE_SLUG,
+  AI_SECTOR_SLUG,
   CYBERSECURITY_COURSE_SLUG,
   getStandardCourseTitle,
   ISAD_COURSE_SLUG,
@@ -80,6 +83,13 @@ function resolveCanonicalSlug(raw: string): string {
   ) {
     return PHYSICS_COURSE_SLUG;
   }
+  if (
+    normalized === AI_COURSE_SLUG ||
+    normalized === AI_SECTOR_SLUG ||
+    normalized === "ai"
+  ) {
+    return AI_COURSE_SLUG;
+  }
   return normalized;
 }
 
@@ -101,6 +111,8 @@ async function CourseDetailContent({
   const isCyber = course.slug === CYBERSECURITY_COURSE_SLUG;
   const isIsad = course.slug === ISAD_COURSE_SLUG;
   const isPhysics = course.slug === PHYSICS_COURSE_SLUG;
+  const isAi = course.slug === AI_COURSE_SLUG;
+  const hasSubModules = isPhysics || isAi;
   const moduleOneLesson = data.allLessons.find((l) => l.moduleNumber === 1);
   const courseReaderHref = isCyber
     ? "/course?track=cybersecurity"
@@ -110,14 +122,20 @@ async function CourseDetailContent({
         ? moduleOneLesson
           ? `/course/${moduleOneLesson.slug}`
           : `/courses/${PHYSICS_COURSE_SLUG}`
-        : "/course";
+        : isAi
+          ? moduleOneLesson
+            ? `/course/${moduleOneLesson.slug}`
+            : `/courses/${AI_COURSE_SLUG}`
+          : "/course";
   const examTrack = isCyber
     ? "cybersecurity"
     : isIsad
       ? ISAD_SECTOR_SLUG
       : isPhysics
         ? PHYSICS_SECTOR_SLUG
-        : "networking";
+        : isAi
+          ? AI_SECTOR_SLUG
+          : "networking";
   const totalLabs = data.phases.reduce(
     (sum, p) => sum + p.modules.reduce((mSum, m) => mSum + m.labs.length, 0),
     0
@@ -162,7 +180,7 @@ async function CourseDetailContent({
     Array<{ id: string; code: string; title: string; orderIndex: number }>
   >();
   const completedSubModuleIds = new Set<string>();
-  if (isPhysics && isSupabaseConfigured()) {
+  if (hasSubModules && isSupabaseConfigured()) {
     const supabase = await createClient();
     const [subsRes, subProgRes] = await Promise.all([
       supabase
@@ -199,7 +217,7 @@ async function CourseDetailContent({
     }
   }
 
-  const Icon = isCyber ? Shield : isIsad ? Layers : Network;
+  const Icon = isCyber ? Shield : isIsad ? Layers : isPhysics ? Atom : isAi ? Brain : Network;
   const classCount = isCyber ? 4 : isIsad ? 2 : 0;
 
   return (
@@ -385,7 +403,7 @@ async function CourseDetailContent({
                           </span>
                         ) : null}
                       </div>
-                      {isPhysics && subs.length > 0 && (
+                      {hasSubModules && subs.length > 0 && (
                         <ul className="ml-6 space-y-1 border-l border-[#E2E8F0] pl-3">
                           {subs.map((sm) => {
                             const done = completedSubModuleIds.has(sm.id);

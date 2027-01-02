@@ -10,6 +10,7 @@ import {
   Lock,
 } from "lucide-react";
 import {
+  AI_COURSE_SLUG,
   CYBERSECURITY_COURSE_SLUG,
   ISAD_COURSE_SLUG,
   ISAD_SECTOR_SLUG,
@@ -24,7 +25,7 @@ import type { PhysicsSubModuleItem } from "@/components/PhysicsSubModuleViewer";
 export const metadata: Metadata = {
   title: "Course Lesson",
   description:
-    "Plain-English lessons across Computer Networking, Cybersecurity, and Information System Analysis and Design on OrionCampus.",
+    "Clear structured lessons across Computer Networking, Cybersecurity, Information System Analysis and Design, Elementary Physics, and Artificial Intelligence on OrionCampus.",
 };
 
 function LessonLoadingState() {
@@ -63,12 +64,18 @@ async function LessonContent({
     const courseSlug = data.course?.slug ?? "";
     const isCyber = courseSlug === CYBERSECURITY_COURSE_SLUG;
     const isIsad = courseSlug === ISAD_COURSE_SLUG;
+    const isPhysics = courseSlug === PHYSICS_COURSE_SLUG;
+    const isAi = courseSlug === AI_COURSE_SLUG;
     const isMultiClass = isCyber || isIsad;
     const courseHref = isCyber
       ? "/course?track=cybersecurity"
       : isIsad
         ? `/course?track=${ISAD_SECTOR_SLUG}`
-        : "/course";
+        : isPhysics
+          ? `/courses/${PHYSICS_COURSE_SLUG}`
+          : isAi
+            ? `/courses/${AI_COURSE_SLUG}`
+            : "/course";
     const moduleOneLesson = data.allLessons.find(
       (lesson) => lesson.moduleNumber === 1
     );
@@ -190,6 +197,8 @@ async function LessonContent({
   let physicsSubModules: PhysicsSubModuleItem[] = [];
   let moduleQuizAssessmentId: string | null = null;
   const isPhysicsCourse = data.course?.slug === PHYSICS_COURSE_SLUG;
+  const isAiCourse = data.course?.slug === AI_COURSE_SLUG;
+  const hasSubModulesCourse = isPhysicsCourse || isAiCourse;
 
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
@@ -209,7 +218,7 @@ async function LessonContent({
       }
     }
 
-    if (isPhysicsCourse) {
+    if (hasSubModulesCourse) {
       const [subsRes, progRes, defsRes] = await Promise.all([
         supabase
           .from("sub_modules")
@@ -226,11 +235,13 @@ async function LessonContent({
               .eq("module_id", data.currentLesson.moduleId)
               .eq("completed", true)
           : Promise.resolve({ data: [], error: null }),
-        supabase
-          .from("assessment_definitions")
-          .select("id, sub_module_id, assessment_type")
-          .eq("module_id", data.currentLesson.moduleId)
-          .in("assessment_type", ["sub_module_exam", "module_quiz"]),
+        isPhysicsCourse
+          ? supabase
+              .from("assessment_definitions")
+              .select("id, sub_module_id, assessment_type")
+              .eq("module_id", data.currentLesson.moduleId)
+              .in("assessment_type", ["sub_module_exam", "module_quiz"])
+          : Promise.resolve({ data: [], error: null }),
       ]);
 
       const doneSubSet = new Set(

@@ -11,6 +11,8 @@ import {
   NETWORKING_COURSE_SLUG,
   PHYSICS_COURSE_SLUG,
   PHYSICS_SECTOR_SLUG,
+  AI_COURSE_SLUG,
+  AI_SECTOR_SLUG,
   type ClassMilestoneMeta,
 } from "@/lib/course-constants";
 
@@ -23,6 +25,8 @@ export {
   NETWORKING_COURSE_SLUG,
   PHYSICS_COURSE_SLUG,
   PHYSICS_SECTOR_SLUG,
+  AI_COURSE_SLUG,
+  AI_SECTOR_SLUG,
   type ClassMilestoneMeta,
 };
 
@@ -144,6 +148,13 @@ export function resolveCourseSlugFromTrack(track?: string | null): string {
   ) {
     return PHYSICS_COURSE_SLUG;
   }
+  if (
+    normalized === AI_SECTOR_SLUG ||
+    normalized === "ai" ||
+    normalized === AI_COURSE_SLUG
+  ) {
+    return AI_COURSE_SLUG;
+  }
   return NETWORKING_COURSE_SLUG;
 }
 
@@ -152,6 +163,7 @@ function getCourseShortLabel(slug: string, sectorTitle?: string): string {
   if (slug === CYBERSECURITY_COURSE_SLUG) return "Cybersecurity";
   if (slug === ISAD_COURSE_SLUG) return "Systems Analysis & Design";
   if (slug === PHYSICS_COURSE_SLUG) return "Physics";
+  if (slug === AI_COURSE_SLUG) return "Artificial Intelligence";
   return sectorTitle || slug;
 }
 
@@ -257,7 +269,9 @@ export async function fetchCourseHubData(
             ? "The Systems Analysis & Design course has not been seeded yet. Run supabase/migrations/014_isad_course_roadmap_and_exams.sql in your Supabase SQL editor."
             : courseSlug === PHYSICS_COURSE_SLUG
               ? "Elementary Physics has not been seeded yet. Run supabase/migrations/021_elementary_physics_schema_and_skeleton.sql in your Supabase SQL editor."
-              : "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.";
+              : courseSlug === AI_COURSE_SLUG
+                ? "Artificial Intelligence has not been seeded yet. Run supabase/migrations/023_artificial_intelligence_schema_and_skeleton.sql in your Supabase SQL editor."
+                : "The Networking course has not been seeded yet. Run supabase/migrations/002_networking_course_seed.sql in your Supabase SQL editor.";
       return {
         configured: true,
         error: migrationHint,

@@ -7,6 +7,7 @@ import {
   Atom,
   Award,
   BookOpen,
+  Brain,
   Briefcase,
   Building2,
   Calendar,
@@ -27,6 +28,8 @@ import {
 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import {
+  AI_COURSE_SLUG,
+  AI_SECTOR_SLUG,
   CYBERSECURITY_COURSE_SLUG,
   getStandardCourseTitle,
   ISAD_COURSE_SLUG,
@@ -133,6 +136,7 @@ function getCourseIcon(slug: string) {
   if (slug === CYBERSECURITY_COURSE_SLUG) return Shield;
   if (slug === ISAD_COURSE_SLUG) return Layers;
   if (slug === PHYSICS_COURSE_SLUG) return Atom;
+  if (slug === AI_COURSE_SLUG) return Brain;
   return Network;
 }
 
@@ -140,6 +144,7 @@ function getCourseHref(slug: string): string {
   if (slug === CYBERSECURITY_COURSE_SLUG) return "/course?track=cybersecurity";
   if (slug === ISAD_COURSE_SLUG) return `/course?track=${ISAD_SECTOR_SLUG}`;
   if (slug === PHYSICS_COURSE_SLUG) return `/courses/${PHYSICS_COURSE_SLUG}`;
+  if (slug === AI_COURSE_SLUG) return `/courses/${AI_COURSE_SLUG}`;
   return "/course";
 }
 
@@ -147,6 +152,7 @@ function getExamTrackSlug(slug: string): string {
   if (slug === CYBERSECURITY_COURSE_SLUG) return "cybersecurity";
   if (slug === ISAD_COURSE_SLUG) return ISAD_SECTOR_SLUG;
   if (slug === PHYSICS_COURSE_SLUG) return PHYSICS_SECTOR_SLUG;
+  if (slug === AI_COURSE_SLUG) return AI_SECTOR_SLUG;
   return "networking";
 }
 

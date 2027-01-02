@@ -8,6 +8,8 @@ import {
   NETWORKING_COURSE_SLUG,
   PHYSICS_COURSE_SLUG,
   PHYSICS_SECTOR_SLUG,
+  AI_COURSE_SLUG,
+  AI_SECTOR_SLUG,
 } from "@/lib/course-constants";
 import {
   calculateCourseGradebook,
@@ -165,6 +167,7 @@ export function getCourseTrackSlugFromCourseSlug(courseSlug: string): string {
   if (courseSlug === CYBERSECURITY_COURSE_SLUG) return "cybersecurity";
   if (courseSlug === ISAD_COURSE_SLUG) return ISAD_SECTOR_SLUG;
   if (courseSlug === PHYSICS_COURSE_SLUG) return PHYSICS_SECTOR_SLUG;
+  if (courseSlug === AI_COURSE_SLUG) return AI_SECTOR_SLUG;
   return "networking";
 }
 
@@ -177,6 +180,9 @@ export function getCourseHrefFromCourseSlug(courseSlug: string): string {
   }
   if (courseSlug === PHYSICS_COURSE_SLUG) {
     return `/courses/${PHYSICS_COURSE_SLUG}`;
+  }
+  if (courseSlug === AI_COURSE_SLUG) {
+    return `/courses/${AI_COURSE_SLUG}`;
   }
   return "/course";
 }
@@ -323,6 +329,7 @@ export async function loadPublishedCoursesOrdered(supabase: SupabaseClient): Pro
     CYBERSECURITY_COURSE_SLUG,
     ISAD_COURSE_SLUG,
     PHYSICS_COURSE_SLUG,
+    AI_COURSE_SLUG,
   ];
 
   return (data ?? [])
