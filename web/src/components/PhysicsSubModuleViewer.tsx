@@ -13,6 +13,7 @@ import {
 import type { AnimationKey } from "@/lib/animation-map";
 import { VisualConceptAnimator } from "@/components/labs/VisualConceptAnimator";
 import { InlineMathText, LessonMarkdown } from "@/components/LessonMarkdown";
+import { getSubModuleSimulations } from "@/components/physics-sims/registry";
 
 export interface PhysicsSubModuleItem {
   id: string;
@@ -62,6 +63,8 @@ export function PhysicsSubModuleViewer({
 
   const isCompleted = Boolean(completedMap[active.id]);
   const completedCount = subModules.filter((s) => completedMap[s.id]).length;
+  const subModuleSims = getSubModuleSimulations(active.code);
+  const hasSubModuleSims = subModuleSims.length > 0;
 
   async function handleToggleComplete(subId: string, nextVal: boolean) {
     if (!isSignedIn) {
@@ -124,12 +127,7 @@ export function PhysicsSubModuleViewer({
 
   return (
     <div className="mt-8 w-full min-w-0 space-y-6">
-      {/* 1. Interactive Animated Physics Visualizer */}
-      <section aria-label="Interactive physics visualizer" className="min-w-0">
-        <VisualConceptAnimator animationKey={animationKey} />
-      </section>
-
-      {/* 2. Sub-Module Selector Tabs (1.1 - 1.4 etc.) */}
+      {/* Sub-Module Selector Tabs (1.1 - 1.4 etc.) */}
       <section className="min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 sm:p-7 lg:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
           <div>
@@ -197,6 +195,35 @@ export function PhysicsSubModuleViewer({
               <InlineMathText content={active.summary} />
             </p>
           </div>
+
+          {/* Interactive Scientific Simulations (or fallback to module visualizer) */}
+          <section
+            aria-label="Interactive scientific simulations"
+            className="min-w-0 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold tracking-wider text-[#1B3B8C] uppercase">
+                  Interactive Scientific Simulations
+                </p>
+                <p className="text-xs text-[#64748B]">
+                  {hasSubModuleSims
+                    ? `${subModuleSims.length} dedicated simulation${subModuleSims.length === 1 ? "" : "s"} for Sub-Module ${active.code} — adjust sliders or slow down playback to trace every variable.`
+                    : "Explore the module-level interactive visualizer while working through this sub-module."}
+                </p>
+              </div>
+            </div>
+
+            {hasSubModuleSims ? (
+              <div className="space-y-5">
+                {subModuleSims.map(({ id, Component }) => (
+                  <Component key={id} />
+                ))}
+              </div>
+            ) : (
+              <VisualConceptAnimator animationKey={animationKey} />
+            )}
+          </section>
 
           {/* Real-Life Scientific Context Callout */}
           {active.realLifeExample && (

@@ -14,6 +14,7 @@ import {
   FlaskConical,
   Library,
   Loader2,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
   Search,
@@ -33,10 +34,12 @@ import { AdminExamsTab } from "@/components/admin/AdminExamsTab";
 import { AdminAuditLogTab } from "@/components/admin/AdminAuditLogTab";
 import { AdminAnalyticsTab } from "@/components/admin/AdminAnalyticsTab";
 import { AdminRetakeRequestsTab } from "@/components/admin/AdminRetakeRequestsTab";
+import { AdminGroupsChatTab } from "@/components/admin/AdminGroupsChatTab";
 import { AdminStudentDossierDrawer } from "@/components/admin/AdminStudentDossierDrawer";
 
 type AdminTabKey =
   | "students"
+  | "groups"
   | "retakes"
   | "analytics"
   | "exams"
@@ -325,6 +328,11 @@ export function AdminDashboardClient({
       badge: data.stats.totalUsers,
     },
     {
+      key: "groups",
+      label: "Groups & Chat",
+      icon: MessageSquare,
+    },
+    {
       key: "retakes",
       label: "Retake Requests",
       icon: RotateCcw,
@@ -512,7 +520,10 @@ export function AdminDashboardClient({
               type="button"
               role="tab"
               aria-selected={selected}
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => {
+                setSelectedUserId(null);
+                setActiveTab(tab.key);
+              }}
               className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
                 selected
                   ? "bg-[#1B3B8C] text-[#FFFFFF]"
@@ -543,7 +554,30 @@ export function AdminDashboardClient({
 
       {/* Active Tab Body */}
       <div className="mt-6">
-        {activeTab === "students" && (
+        {activeTab === "students" && selectedUser && (
+          <AdminStudentDossierDrawer
+            key={selectedUser.id}
+            user={selectedUser}
+            examAttempts={selectedUserExamAttempts}
+            isSelf={selectedUser.id === currentAdmin.id}
+            isBusy={busyUserId === selectedUser.id}
+            profileSchemaReady={data.profileSchemaReady}
+            onClose={() => setSelectedUserId(null)}
+            onProfileSaved={async (message) => {
+              await refreshDashboard(false);
+              setFeedback({ type: "success", message });
+            }}
+            onAction={async (action) => {
+              await executeAction(selectedUser, action);
+            }}
+            onRequestConfirm={(action) => {
+              setConfirmReason("");
+              setPendingConfirm({ user: selectedUser, action });
+            }}
+          />
+        )}
+
+        {activeTab === "students" && !selectedUser && (
           <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
             <div className="flex flex-col gap-4 border-b border-[#E2E8F0] p-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="relative w-full lg:max-w-md">
@@ -773,6 +807,10 @@ export function AdminDashboardClient({
           </div>
         )}
 
+        {activeTab === "groups" && (
+          <AdminGroupsChatTab onMutated={() => void refreshDashboard(false)} />
+        )}
+
         {activeTab === "retakes" && (
           <AdminRetakeRequestsTab
             onMutated={(nextPending) => {
@@ -806,31 +844,7 @@ export function AdminDashboardClient({
         {activeTab === "audit" && <AdminAuditLogTab logs={data.auditLogs} />}
       </div>
 
-      {/* Student Dossier Drawer */}
-      {selectedUser && (
-        <AdminStudentDossierDrawer
-          key={selectedUser.id}
-          user={selectedUser}
-          examAttempts={selectedUserExamAttempts}
-          isSelf={selectedUser.id === currentAdmin.id}
-          isBusy={busyUserId === selectedUser.id}
-          profileSchemaReady={data.profileSchemaReady}
-          onClose={() => setSelectedUserId(null)}
-          onProfileSaved={async (message) => {
-            await refreshDashboard(false);
-            setFeedback({ type: "success", message });
-          }}
-          onAction={async (action) => {
-            await executeAction(selectedUser, action);
-          }}
-          onRequestConfirm={(action) => {
-            setConfirmReason("");
-            setPendingConfirm({ user: selectedUser, action });
-          }}
-        />
-      )}
-
-      {/* Confirmation Dialog (above drawer) */}
+      {/* Confirmation Dialog */}
       {pendingConfirm && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0F172A]/55 p-4"

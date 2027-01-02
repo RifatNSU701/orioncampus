@@ -13,6 +13,7 @@ import {
   FlaskConical,
   Layers,
   Lock,
+  MessageSquare,
   Network,
   Shield,
 } from "lucide-react";
@@ -278,6 +279,18 @@ async function CourseDetailContent({
               <span>Open Full Curriculum</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
+
+            {currentUserId &&
+              (enrollmentStatus === "enrolled" ||
+                enrollmentStatus === "completed") && (
+                <Link
+                  href={`/messages?course=${encodeURIComponent(course.id)}`}
+                  className="inline-flex items-center justify-center gap-2 rounded-md border border-[#1B3B8C]/40 bg-[#FFFFFF] px-5 py-2.5 text-sm font-medium text-[#1B3B8C] transition-colors hover:border-[#1B3B8C] hover:bg-[#EFF4FC]"
+                >
+                  <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                  <span>Open Course Room</span>
+                </Link>
+              )}
 
             {!currentUserId && moduleOneLesson && (
               <Link

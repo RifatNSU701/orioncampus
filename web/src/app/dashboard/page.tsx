@@ -17,6 +17,7 @@ import {
   Layers,
   Library,
   Lock,
+  MessageSquare,
   Network,
   RotateCcw,
   Shield,
@@ -951,13 +952,29 @@ async function DashboardContent() {
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4">
-                  <Link
-                    href={course.nextLessonHref}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
-                  >
-                    <span>{course.nextLessonLabel}</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={course.nextLessonHref}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#152E6E]"
+                    >
+                      <span>{course.nextLessonLabel}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+
+                    {(course.enrollmentStatus === "enrolled" ||
+                      course.enrollmentStatus === "completed") && (
+                      <Link
+                        href={`/messages?course=${encodeURIComponent(course.slug)}`}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-xs font-medium text-[#0F172A] transition-colors hover:border-[#1B3B8C]/40 hover:bg-[#EFF4FC] hover:text-[#1B3B8C]"
+                      >
+                        <MessageSquare
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        <span>Open Course Room</span>
+                      </Link>
+                    )}
+                  </div>
 
                   <Link
                     href={

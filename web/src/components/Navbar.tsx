@@ -13,6 +13,7 @@ const navItems = [
   { href: "/labs", label: "Labs" },
   { href: "/interview-prep", label: "Interviews" },
   { href: "/exam", label: "Exam" },
+  { href: "/messages", label: "Messages" },
 ];
 
 function isNavItemActive(href: string, pathname: string): boolean {

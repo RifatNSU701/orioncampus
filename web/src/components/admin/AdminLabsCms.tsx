@@ -506,7 +506,7 @@ export function AdminLabsCms({ onMutated }: { onMutated?: () => void }) {
           role="dialog"
           aria-modal="true"
         >
-          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
+          <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#FFFFFF]">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] px-6 py-4">
               <h3 className="font-serif text-xl font-semibold text-[#0F172A]">
                 {editingId ? "Edit Practice Lab" : "Create New Practice Lab"}

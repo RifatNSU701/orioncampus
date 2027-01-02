@@ -3,13 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   Eye,
   Loader2,
   RefreshCw,
   ShieldAlert,
-  X,
 } from "lucide-react";
 import type { AdminAssessmentSessionRow } from "@/app/api/admin/assessments/sessions/route";
 
@@ -255,6 +255,252 @@ export function AdminProctoredOversightPanel({
     }
   }
 
+  if (inspectSessionId) {
+    return (
+      <section className="w-full space-y-6" aria-labelledby="session-inspect-title">
+        <header className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
+          <div className="h-1.5 w-full bg-[#1B3B8C]" />
+          <div className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+              <button
+                type="button"
+                disabled={savingOverride}
+                onClick={() => {
+                  setInspectSessionId(null);
+                  setDetail(null);
+                }}
+                className="inline-flex w-fit shrink-0 items-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FAF9F6] px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1B3B8C]/40 hover:bg-[#EFF4FC] hover:text-[#1B3B8C] disabled:opacity-50 sm:text-sm"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Back to Proctored Sessions</span>
+              </button>
+
+              <div className="hidden h-9 w-px bg-[#E2E8F0] sm:block" aria-hidden="true" />
+
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
+                  Proctored Session Review
+                </p>
+                <h2
+                  id="session-inspect-title"
+                  className="mt-0.5 font-serif text-xl font-semibold text-[#0F172A] sm:text-2xl"
+                >
+                  {detail?.assessment_title || "Loading session..."}
+                </h2>
+                {detail && (
+                  <p className="mt-0.5 text-xs text-[#475569]">
+                    {detail.student_name} ({detail.student_email}) &middot;{" "}
+                    {detail.course_title}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {detail && (
+              <span
+                className={`inline-flex w-fit shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-semibold tabular-nums ${
+                  detail.passed
+                    ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                    : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                }`}
+              >
+                {detail.score_marks} / {detail.max_marks} ({detail.percentage}%)
+              </span>
+            )}
+          </div>
+        </header>
+
+        {detailLoading ? (
+          <div className="flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-8 text-sm text-[#475569]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#1B3B8C]" aria-hidden="true" />
+            <span>Loading submission details...</span>
+          </div>
+        ) : detailError ? (
+          <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-5 text-sm text-[#92400E]">
+            {detailError}
+          </div>
+        ) : detail ? (
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+            {/* Left (5/12): Grade Override + Proctoring Telemetry */}
+            <div className="min-w-0 space-y-6 xl:col-span-5">
+              <form
+                onSubmit={handleSaveOverride}
+                className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6"
+              >
+                <div className="border-b border-[#E2E8F0] pb-3">
+                  <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
+                    Grade Review &amp; Override
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#64748B]">
+                    Pass threshold: {detail.passing_percentage}% &middot; Saving marks session reviewed &amp; writes an audit log.
+                  </p>
+                </div>
+
+                {overrideFeedback && (
+                  <div
+                    role={
+                      overrideFeedback.type === "error" ? "alert" : "status"
+                    }
+                    className={`flex items-start gap-2 rounded-lg border p-3 text-xs ${
+                      overrideFeedback.type === "success"
+                        ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                        : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                    }`}
+                  >
+                    {overrideFeedback.type === "success" ? (
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" aria-hidden="true" />
+                    )}
+                    <span>{overrideFeedback.message}</span>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <div>
+                    <label
+                      htmlFor="override-score-marks"
+                      className="block text-[11px] font-semibold text-[#0F172A] uppercase"
+                    >
+                      Adjusted Marks (0–{detail.max_marks})
+                    </label>
+                    <input
+                      id="override-score-marks"
+                      type="number"
+                      step="0.25"
+                      min={0}
+                      max={detail.max_marks}
+                      value={overrideMarks}
+                      onChange={(e) => setOverrideMarks(e.target.value)}
+                      className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-sm text-[#0F172A]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="override-admin-notes"
+                      className="block text-[11px] font-semibold text-[#0F172A] uppercase"
+                    >
+                      Admin Review Notes
+                    </label>
+                    <textarea
+                      id="override-admin-notes"
+                      rows={3}
+                      maxLength={1500}
+                      value={overrideNotes}
+                      onChange={(e) => setOverrideNotes(e.target.value)}
+                      placeholder="Reason for grade adjustment or violation clearance"
+                      className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end border-t border-[#E2E8F0] pt-4">
+                  <button
+                    type="submit"
+                    disabled={savingOverride}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#152E6E] disabled:opacity-60"
+                  >
+                    {savingOverride && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>Save Override &amp; Mark Reviewed</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6">
+                <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
+                  Proctoring Telemetry ({detail.violation_count} warning
+                  {detail.violation_count === 1 ? "" : "s"})
+                </h3>
+                <p
+                  className="mt-1 text-xs text-[#64748B]"
+                  suppressHydrationWarning
+                >
+                  Started {formatDateTime(detail.started_at)} &middot;
+                  Submitted {formatDateTime(detail.submitted_at)}
+                </p>
+                {detail.violations.length === 0 ? (
+                  <p className="mt-3 text-xs font-medium text-[#15803D]">
+                    No proctoring warnings recorded for this session.
+                  </p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-[#FDE68A] rounded-lg border border-[#FDE68A] bg-[#FFFBEB]">
+                    {detail.violations.map((v, idx) => (
+                      <li
+                        key={`${v.timestamp}-${idx}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-[#92400E]"
+                      >
+                        <span className="font-semibold">
+                          {v.type}
+                          {v.detail ? `: ${v.detail}` : ""}
+                        </span>
+                        <span
+                          className="font-mono text-[11px]"
+                          suppressHydrationWarning
+                        >
+                          {formatDateTime(v.timestamp)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            {/* Right (7/12): Per-Question Submitted Answers */}
+            <div className="min-w-0 xl:col-span-7">
+              <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6">
+                <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
+                  Submitted Answers ({detail.question_reviews.length})
+                </h3>
+                <div className="mt-4 space-y-3">
+                  {detail.question_reviews.map((q, idx) => (
+                    <div
+                      key={q.id}
+                      className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-4 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-[#1B3B8C] uppercase">
+                          Q{idx + 1} &middot; {q.type.replace(/_/g, " ")}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                            q.correct
+                              ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                              : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                          }`}
+                        >
+                          {q.earned_marks} / {q.max_marks} marks
+                        </span>
+                      </div>
+                      <p className="mt-2 font-medium text-[#0F172A]">
+                        {q.prompt}
+                      </p>
+                      <div className="mt-2 rounded border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-[#334155]">
+                        <span className="font-semibold text-[#64748B]">
+                          Student answer:{" "}
+                        </span>
+                        {q.student_answer !== null && q.student_answer !== ""
+                          ? String(q.student_answer)
+                          : "No answer submitted"}
+                      </div>
+                      {q.feedback && (
+                        <p className="mt-2 leading-relaxed text-[#475569]">
+                          {q.feedback}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
   return (
     <section className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
       <div className="flex flex-col gap-4 border-b border-[#E2E8F0] p-5 lg:flex-row lg:items-center lg:justify-between">
@@ -428,256 +674,6 @@ export function AdminProctoredOversightPanel({
               ))}
             </tbody>
           </table>
-        </div>
-      )}
-
-      {/* Session Inspection & Grade Override Drawer */}
-      {inspectSessionId && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/45"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="session-inspect-title"
-          onClick={() => {
-            if (!savingOverride) {
-              setInspectSessionId(null);
-              setDetail(null);
-            }
-          }}
-        >
-          <div
-            className="flex h-full w-full max-w-2xl flex-col overflow-hidden border-l border-[#CBD5E1] bg-[#FAF9F6]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <header className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] bg-[#FFFFFF] px-6 py-5">
-              <div>
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-[#1B3B8C] uppercase">
-                  Proctored Session Review
-                </p>
-                <h3
-                  id="session-inspect-title"
-                  className="mt-0.5 font-serif text-xl font-semibold text-[#0F172A]"
-                >
-                  {detail?.assessment_title || "Loading session..."}
-                </h3>
-                {detail && (
-                  <p className="mt-1 text-xs text-[#475569]">
-                    {detail.student_name} ({detail.student_email}) &middot;{" "}
-                    {detail.course_title}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={savingOverride}
-                onClick={() => {
-                  setInspectSessionId(null);
-                  setDetail(null);
-                }}
-                aria-label="Close session inspection"
-                className="rounded p-1 text-[#64748B] hover:bg-[#FAF9F6] hover:text-[#0F172A]"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </header>
-
-            <div className="flex-1 space-y-5 overflow-y-auto p-6">
-              {detailLoading ? (
-                <div className="flex items-center gap-2 text-sm text-[#475569]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#1B3B8C]" aria-hidden="true" />
-                  <span>Loading submission details...</span>
-                </div>
-              ) : detailError ? (
-                <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-4 text-xs text-[#92400E]">
-                  {detailError}
-                </div>
-              ) : detail ? (
-                <>
-                  {/* Grade Override Form */}
-                  <form
-                    onSubmit={handleSaveOverride}
-                    className="space-y-3 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
-                      <h4 className="font-serif text-lg font-semibold text-[#0F172A]">
-                        Grade Review &amp; Override
-                      </h4>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-                          detail.passed
-                            ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                            : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                        }`}
-                      >
-                        {detail.score_marks} / {detail.max_marks} (
-                        {detail.percentage}%)
-                      </span>
-                    </div>
-
-                    {overrideFeedback && (
-                      <div
-                        role={
-                          overrideFeedback.type === "error" ? "alert" : "status"
-                        }
-                        className={`flex items-start gap-2 rounded-lg border p-3 text-xs ${
-                          overrideFeedback.type === "success"
-                            ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
-                            : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
-                        }`}
-                      >
-                        {overrideFeedback.type === "success" ? (
-                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
-                        ) : (
-                          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" aria-hidden="true" />
-                        )}
-                        <span>{overrideFeedback.message}</span>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div>
-                        <label
-                          htmlFor="override-score-marks"
-                          className="block text-[11px] font-semibold text-[#0F172A] uppercase"
-                        >
-                          Adjusted Marks (0–{detail.max_marks})
-                        </label>
-                        <input
-                          id="override-score-marks"
-                          type="number"
-                          step="0.25"
-                          min={0}
-                          max={detail.max_marks}
-                          value={overrideMarks}
-                          onChange={(e) => setOverrideMarks(e.target.value)}
-                          className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 font-mono text-sm text-[#0F172A]"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor="override-admin-notes"
-                          className="block text-[11px] font-semibold text-[#0F172A] uppercase"
-                        >
-                          Admin Review Notes
-                        </label>
-                        <input
-                          id="override-admin-notes"
-                          type="text"
-                          maxLength={1500}
-                          value={overrideNotes}
-                          onChange={(e) => setOverrideNotes(e.target.value)}
-                          placeholder="Reason for grade adjustment or violation clearance"
-                          className="mt-1 block w-full rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-[#E2E8F0] pt-3 text-[11px] text-[#64748B]">
-                      <span>
-                        Pass threshold: {detail.passing_percentage}% &middot;
-                        Saving marks session reviewed &amp; writes an audit log.
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={savingOverride}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#1B3B8C] px-4 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#152E6E] disabled:opacity-60"
-                      >
-                        {savingOverride && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        )}
-                        <span>Save Override &amp; Mark Reviewed</span>
-                      </button>
-                    </div>
-                  </form>
-
-                  {/* Violations Log */}
-                  <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5">
-                    <h4 className="font-serif text-base font-semibold text-[#0F172A]">
-                      Proctoring Telemetry ({detail.violation_count} warning
-                      {detail.violation_count === 1 ? "" : "s"})
-                    </h4>
-                    <p
-                      className="mt-1 text-[11px] text-[#64748B]"
-                      suppressHydrationWarning
-                    >
-                      Started {formatDateTime(detail.started_at)} &middot;
-                      Submitted {formatDateTime(detail.submitted_at)}
-                    </p>
-                    {detail.violations.length === 0 ? (
-                      <p className="mt-3 text-xs text-[#15803D]">
-                        No proctoring warnings recorded for this session.
-                      </p>
-                    ) : (
-                      <ul className="mt-3 divide-y divide-[#E2E8F0] rounded-lg border border-[#FDE68A] bg-[#FFFBEB]">
-                        {detail.violations.map((v, idx) => (
-                          <li
-                            key={`${v.timestamp}-${idx}`}
-                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-[#92400E]"
-                          >
-                            <span className="font-semibold">
-                              {v.type}
-                              {v.detail ? `: ${v.detail}` : ""}
-                            </span>
-                            <span
-                              className="font-mono text-[11px]"
-                              suppressHydrationWarning
-                            >
-                              {formatDateTime(v.timestamp)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-
-                  {/* Per-Question Answer Review */}
-                  <div className="rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5">
-                    <h4 className="font-serif text-base font-semibold text-[#0F172A]">
-                      Submitted Answers ({detail.question_reviews.length})
-                    </h4>
-                    <div className="mt-3 space-y-3">
-                      {detail.question_reviews.map((q, idx) => (
-                        <div
-                          key={q.id}
-                          className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F6] p-3.5 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-semibold text-[#1B3B8C] uppercase">
-                              Q{idx + 1} &middot; {q.type.replace(/_/g, " ")}
-                            </span>
-                            <span
-                              className={`font-mono text-[11px] font-semibold tabular-nums ${
-                                q.correct ? "text-[#15803D]" : "text-[#B45309]"
-                              }`}
-                            >
-                              {q.earned_marks} / {q.max_marks} marks
-                            </span>
-                          </div>
-                          <p className="mt-1.5 font-medium text-[#0F172A]">
-                            {q.prompt}
-                          </p>
-                          <div className="mt-2 rounded border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-[#334155]">
-                            <span className="font-semibold text-[#64748B]">
-                              Student answer:{" "}
-                            </span>
-                            {q.student_answer !== null &&
-                            q.student_answer !== ""
-                              ? String(q.student_answer)
-                              : "No answer submitted"}
-                          </div>
-                          {q.feedback && (
-                            <p className="mt-1.5 text-[11px] text-[#475569]">
-                              {q.feedback}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              ) : null}
-            </div>
-          </div>
         </div>
       )}
     </section>

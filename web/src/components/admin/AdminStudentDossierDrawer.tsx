@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
+  ArrowLeft,
   Award,
   CheckCircle2,
   ExternalLink,
@@ -13,7 +14,6 @@ import {
   Trash2,
   UserCheck,
   UserMinus,
-  X,
 } from "lucide-react";
 import type { AdminExamAttemptRow, AdminUserRow } from "@/lib/admin-data";
 import { DEFAULT_COUNTRY_CODE } from "@/lib/country-codes";
@@ -137,6 +137,10 @@ export function AdminStudentDossierDrawer({
     type: "success" | "error";
     message: string;
   } | null>(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -361,109 +365,126 @@ export function AdminStudentDossierDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/45"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="dossier-drawer-title"
-      onClick={() => {
-        if (!savingProfile && !removingAvatar && !isBusy) onClose();
-      }}
+      className="w-full space-y-6"
+      role="region"
+      aria-labelledby="dossier-view-title"
     >
-      <div
-        className="flex h-full w-full max-w-2xl flex-col overflow-hidden border-l border-[#CBD5E1] bg-[#FAF9F6]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Student Header */}
-        <header className="flex items-start justify-between gap-4 border-b border-[#E2E8F0] bg-[#FFFFFF] px-6 py-5">
-          <div className="flex min-w-0 items-center gap-4">
-            {user.avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={user.avatar_url}
-                alt={user.full_name || user.email}
-                className="h-14 w-14 shrink-0 rounded-full border border-[#CBD5E1] object-cover"
-              />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] font-serif text-lg font-semibold text-[#1B3B8C]">
-                {getInitials(user.full_name, user.email)}
-              </div>
-            )}
+      {/* Top Full-Width Navigation & Student Identity Bar */}
+      <header className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-[#FFFFFF]">
+        <div className="h-1.5 w-full bg-[#1B3B8C]" />
+        <div className="flex flex-col gap-5 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <button
+              type="button"
+              disabled={savingProfile || removingAvatar || isBusy}
+              onClick={onClose}
+              className="inline-flex w-fit shrink-0 items-center gap-2 rounded-md border border-[#CBD5E1] bg-[#FAF9F6] px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1B3B8C]/40 hover:bg-[#EFF4FC] hover:text-[#1B3B8C] disabled:opacity-50 sm:text-sm"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back to All Students</span>
+            </button>
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="dossier-drawer-title"
-                  className="truncate font-serif text-xl font-semibold text-[#0F172A]"
-                >
-                  {user.full_name?.trim() || "Unnamed Student"}
-                </h2>
-                <span
-                  className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                    user.role === "admin"
-                      ? "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
-                      : "border-[#E2E8F0] bg-[#FAF9F6] text-[#475569]"
-                  }`}
-                >
-                  {user.role}
-                </span>
-                <span
-                  className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                    user.status === "active"
-                      ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
-                      : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-                  }`}
-                >
-                  {user.status}
-                </span>
+            <div className="hidden h-10 w-px bg-[#E2E8F0] sm:block" aria-hidden="true" />
+
+            <div className="flex min-w-0 items-center gap-4">
+              {user.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={user.avatar_url}
+                  alt={user.full_name || user.email}
+                  className="h-14 w-14 shrink-0 rounded-full border border-[#CBD5E1] object-cover"
+                />
+              ) : (
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[#DBEAFE] bg-[#EFF4FC] font-serif text-lg font-semibold text-[#1B3B8C]">
+                  {getInitials(user.full_name, user.email)}
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2
+                    id="dossier-view-title"
+                    className="font-serif text-2xl font-semibold text-[#0F172A]"
+                  >
+                    {user.full_name?.trim() || "Unnamed Student"}
+                  </h2>
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                      user.role === "admin"
+                        ? "border-[#DBEAFE] bg-[#EFF4FC] text-[#1B3B8C]"
+                        : "border-[#E2E8F0] bg-[#FAF9F6] text-[#475569]"
+                    }`}
+                  >
+                    {user.role}
+                  </span>
+                  <span
+                    className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
+                      user.status === "active"
+                        ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+                        : "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                    }`}
+                  >
+                    {user.status}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-sm text-[#475569]">
+                  {user.email}
+                </p>
               </div>
-              <p className="mt-0.5 truncate text-xs text-[#475569]">
-                {user.email}
+            </div>
+          </div>
+
+          <div
+            className="flex flex-wrap gap-x-6 gap-y-2 border-t border-[#E2E8F0] pt-4 text-xs text-[#64748B] lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6"
+            suppressHydrationWarning
+          >
+            <div>
+              <p className="text-[10px] font-semibold tracking-wider text-[#94A3B8] uppercase">
+                Joined
               </p>
-              <p
-                className="mt-1 font-mono text-[11px] text-[#64748B]"
-                suppressHydrationWarning
-              >
-                Joined {formatDateTime(user.created_at)} &middot; Active{" "}
+              <p className="mt-0.5 font-mono text-xs text-[#334155]">
+                {formatDateTime(user.created_at)}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold tracking-wider text-[#94A3B8] uppercase">
+                Last Active
+              </p>
+              <p className="mt-0.5 font-mono text-xs text-[#334155]">
                 {formatDateTime(user.last_active_at)}
               </p>
             </div>
           </div>
+        </div>
+      </header>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close student dossier"
-            className="rounded-md p-1.5 text-[#64748B] transition-colors hover:bg-[#FAF9F6] hover:text-[#0F172A]"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </header>
+      {!profileSchemaReady && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E]"
+        >
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]"
+            aria-hidden="true"
+          />
+          <span>
+            Run{" "}
+            <code className="rounded bg-[#FEF3C7] px-1 py-0.5 font-mono">
+              supabase/migrations/018_profiles_avatars_and_standard_course_names.sql
+            </code>{" "}
+            to enable editing extended student profile fields and avatars.
+          </span>
+        </div>
+      )}
 
-        {/* Scrollable Dossier Content */}
-        <div className="flex-1 space-y-6 overflow-y-auto p-6">
-          {!profileSchemaReady && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs leading-relaxed text-[#92400E]"
-            >
-              <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]"
-                aria-hidden="true"
-              />
-              <span>
-                Run{" "}
-                <code className="rounded bg-[#FEF3C7] px-1 py-0.5 font-mono">
-                  supabase/migrations/018_profiles_avatars_and_standard_course_names.sql
-                </code>{" "}
-                to enable editing extended student profile fields and avatars.
-              </span>
-            </div>
-          )}
-
+      {/* Spacious 12-Column Full-Page Desktop Grid */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Left Column (5/12): Editable Student Profile + Account Controls */}
+        <div className="min-w-0 space-y-6 xl:col-span-5">
           {/* Section 1: Editable Profile Form */}
           <form
             onSubmit={handleSaveProfile}
-            className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5"
+            className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
               <div>
@@ -683,13 +704,103 @@ export function AdminStudentDossierDrawer({
             </div>
           </form>
 
-          {/* Section 2: Learning & Exam Dossier */}
-          <section className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5">
+          {/* Section 2: Account Controls */}
+          <section className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6">
             <div className="border-b border-[#E2E8F0] pb-3">
               <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
-                Learning &amp; Exam Dossier
+                Account Controls
               </h3>
-              <p className="text-xs text-[#64748B] tabular-nums">
+              <p className="text-xs text-[#64748B]">
+                Manage access, completion flags, progress resets, and permanent
+                account removal.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              {user.status === "active" ? (
+                <button
+                  type="button"
+                  disabled={isBusy || isSelf}
+                  onClick={() => void onAction("suspend")}
+                  title={
+                    isSelf
+                      ? "You cannot suspend your own administrator account."
+                      : "Suspend account"
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Suspend Account</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onAction("activate")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-medium text-[#15803D] hover:bg-[#DCFCE7] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Activate Account</span>
+                </button>
+              )}
+
+              {user.course_completed_at ? (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onAction("revoke_completed")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-45"
+                >
+                  <span>Revoke Complete</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onAction("mark_completed")}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#BFDBFE] bg-[#EFF4FC] px-3.5 py-2 text-xs font-medium text-[#1B3B8C] hover:bg-[#DBEAFE] disabled:opacity-45"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Mark Complete</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => onRequestConfirm("reset_progress")}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-45"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset Progress</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={isBusy || isSelf}
+                onClick={() => onRequestConfirm("delete_user")}
+                title={
+                  isSelf
+                    ? "You cannot delete your own administrator account."
+                    : "Delete account permanently"
+                }
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs font-medium text-[#991B1B] hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Delete Account</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column (7/12): Learning, Weighted Gradebook & Certificate Dossier */}
+        <div className="min-w-0 xl:col-span-7">
+          <section className="space-y-5 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-6">
+            <div className="border-b border-[#E2E8F0] pb-3.5">
+              <h3 className="font-serif text-xl font-semibold text-[#0F172A]">
+                Learning, Weighted Gradebook &amp; Certificate Dossier
+              </h3>
+              <p className="mt-0.5 text-xs text-[#64748B] tabular-nums">
                 {user.modules_completed} modules completed &middot;{" "}
                 {user.labs_passed} labs solved &middot; {user.exams_passed}{" "}
                 exams passed &middot; Avg lab score {user.average_score}%
@@ -1203,94 +1314,6 @@ export function AdminStudentDossierDrawer({
                   ))}
                 </ul>
               )}
-            </div>
-          </section>
-
-          {/* Section 3: Account Controls */}
-          <section className="space-y-4 rounded-xl border border-[#CBD5E1] bg-[#FFFFFF] p-5">
-            <div className="border-b border-[#E2E8F0] pb-3">
-              <h3 className="font-serif text-lg font-semibold text-[#0F172A]">
-                Account Controls
-              </h3>
-              <p className="text-xs text-[#64748B]">
-                Manage access, completion flags, progress resets, and permanent
-                account removal.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2.5">
-              {user.status === "active" ? (
-                <button
-                  type="button"
-                  disabled={isBusy || isSelf}
-                  onClick={() => void onAction("suspend")}
-                  title={
-                    isSelf
-                      ? "You cannot suspend your own administrator account."
-                      : "Suspend account"
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2 text-xs font-medium text-[#92400E] hover:bg-[#FEF3C7] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Suspend Account</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => void onAction("activate")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2 text-xs font-medium text-[#15803D] hover:bg-[#DCFCE7] disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Activate Account</span>
-                </button>
-              )}
-
-              {user.course_completed_at ? (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => void onAction("revoke_completed")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-45"
-                >
-                  <span>Revoke Complete</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isBusy}
-                  onClick={() => void onAction("mark_completed")}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#BFDBFE] bg-[#EFF4FC] px-3.5 py-2 text-xs font-medium text-[#1B3B8C] hover:bg-[#DBEAFE] disabled:opacity-45"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Mark Complete</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => onRequestConfirm("reset_progress")}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-45"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset Progress</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isBusy || isSelf}
-                onClick={() => onRequestConfirm("delete_user")}
-                title={
-                  isSelf
-                    ? "You cannot delete your own administrator account."
-                    : "Delete account permanently"
-                }
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 text-xs font-medium text-[#991B1B] hover:bg-[#FEE2E2] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Delete Account</span>
-              </button>
             </div>
           </section>
         </div>

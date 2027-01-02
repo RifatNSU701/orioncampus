@@ -29,6 +29,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   cms_create_lab: "Created lab",
   cms_update_lab: "Updated lab",
   cms_delete_lab: "Deleted lab",
+  admin_create_chat_group: "Created custom chat group",
+  admin_update_chat_group: "Updated custom chat group",
+  admin_delete_chat_group: "Deleted custom chat group",
+  admin_delete_chat_message: "Deleted chat message",
 };
 
 function formatDateTime(iso: string): string {
